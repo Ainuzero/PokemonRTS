@@ -53,19 +53,19 @@ jobs:
             mv templates/* "$DEST_TPL/"
             rm -rf templates
           fi
-          ls -la "$DEST_TPL"
+          ls -la "$DEST_TPL/android_debug.apk" "$DEST_TPL/android_release.apk"
           rm -f "Godot_v${GODOT_VERSION}_linux.x86_64.zip" "Godot_v${GODOT_VERSION}_export_templates.tpz"
 
       - name: Configure Debug Keystore & Godot Android Settings
         run: |
           set -e
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkey -v -keystore "$HOME/.android/debug.keystore" \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          rm -f "$HOME/.android/debug.keystore"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
@@ -77,6 +77,7 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
           cp "$HOME/.config/godot/editor_settings-4.tres" "$HOME/.config/godot/editor_settings-4.3.tres"
+          ls -lh "$HOME/.android/debug.keystore"
 
       - name: Import Project Assets (Headless)
         run: |
