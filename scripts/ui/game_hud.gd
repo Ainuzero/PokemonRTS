@@ -14,6 +14,7 @@ var _lbl_status: Label
 var _lbl_wave: Label
 
 var _dock_content: HBoxContainer
+var _tab_buttons: Dictionary = {}
 var _sel_panel: PanelContainer
 var _sel_label: Label
 var _sel_action_btn: Button
@@ -50,68 +51,88 @@ func _process(delta: float) -> void:
 
 func _build_ui() -> void:
 	var root := Control.new()
+	root.name = "HUDRoot"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
 	# === TOP BAR ===
 	var top_panel := PanelContainer.new()
+	top_panel.name = "TopBar"
 	top_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_panel.offset_bottom = 30
-	UIThemeHelper.style_panel(top_panel, Color(0.08, 0.11, 0.16, 0.90), Color("#457b9d"))
+	top_panel.offset_bottom = 34
+	UIThemeHelper.style_panel(top_panel, Color("#f7f1de"), Color("#2a75bb"))
 	root.add_child(top_panel)
 
 	var top_hb := HBoxContainer.new()
-	top_hb.add_theme_constant_override("separation", 6)
+	top_hb.add_theme_constant_override("separation", 5)
 	top_panel.add_child(top_hb)
 
-	_lbl_wood = _make_res_label(Color("#80ed99"))
-	_lbl_stone = _make_res_label(Color("#adb5bd"))
-	_lbl_gold = _make_res_label(Color("#ffd166"))
-	_lbl_food = _make_res_label(Color("#ff758f"))
-	_lbl_status = _make_res_label(Color("#4cc9f0"))
+	_lbl_wood = _make_res_label(Color("#397a3a"))
+	_lbl_stone = _make_res_label(Color("#53687a"))
+	_lbl_gold = _make_res_label(Color("#a66d00"))
+	_lbl_food = _make_res_label(Color("#c73535"))
+	_lbl_status = _make_res_label(Color("#2a75bb"))
 	_lbl_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lbl_wave = _make_res_label(Color("#f8f9fa"))
+	_lbl_wave = _make_res_label(Color("#183b66"))
 
 	var res_labels: Array[Label] = [_lbl_wood, _lbl_stone, _lbl_gold, _lbl_food, _lbl_status, _lbl_wave]
 	for l: Label in res_labels:
 		top_hb.add_child(l)
 
+	var zoom_out_btn := Button.new()
+	zoom_out_btn.text = "-"
+	zoom_out_btn.custom_minimum_size = Vector2(18, 20)
+	UIThemeHelper.style_button(zoom_out_btn, Color("#dceeff"), Color("#2a75bb"), 10)
+	zoom_out_btn.pressed.connect(func() -> void: _world.camera.zoom_by(0.85))
+	top_hb.add_child(zoom_out_btn)
+
+	var zoom_in_btn := Button.new()
+	zoom_in_btn.text = "+"
+	zoom_in_btn.custom_minimum_size = Vector2(18, 20)
+	UIThemeHelper.style_button(zoom_in_btn, Color("#dceeff"), Color("#2a75bb"), 10)
+	zoom_in_btn.pressed.connect(func() -> void: _world.camera.zoom_by(1.18))
+	top_hb.add_child(zoom_in_btn)
+
 	var pause_btn := Button.new()
-	pause_btn.text = "||"
-	pause_btn.custom_minimum_size = Vector2(30, 24)
-	UIThemeHelper.style_button(pause_btn, Color("#1d3557"), Color("#a8dadc"), 9)
+	pause_btn.text = "Jeda"
+	pause_btn.custom_minimum_size = Vector2(38, 22)
+	UIThemeHelper.style_button(pause_btn, Color("#2a75bb"), Color("#ffcc00"), 8)
 	pause_btn.pressed.connect(_toggle_pause)
 	top_hb.add_child(pause_btn)
 
 	# === MINIMAP (Bottom-Left) ===
 	var mm_panel := PanelContainer.new()
+	mm_panel.name = "MiniMapPanel"
 	mm_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	mm_panel.offset_left = 4
-	mm_panel.offset_top = -108
-	mm_panel.offset_right = 66
-	mm_panel.offset_bottom = -46
-	UIThemeHelper.style_panel(mm_panel, Color(0.06, 0.08, 0.12, 0.92), Color("#457b9d"))
+	mm_panel.offset_left = 6
+	mm_panel.offset_top = -122
+	mm_panel.offset_right = 96
+	mm_panel.offset_bottom = -74
+	mm_panel.custom_minimum_size = Vector2(90, 48)
+	UIThemeHelper.style_panel(mm_panel, Color("#f7f1de"), Color("#2a75bb"))
 	root.add_child(mm_panel)
 
 	_minimap_img = Image.create(_world.pmap.width, _world.pmap.height, false, Image.FORMAT_RGB8)
 	_minimap_tex = ImageTexture.create_from_image(_minimap_img)
 	_minimap_rect = TextureRect.new()
 	_minimap_rect.texture = _minimap_tex
+	_minimap_rect.custom_minimum_size = Vector2(80, 38)
 	_minimap_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_minimap_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_minimap_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_minimap_rect.gui_input.connect(_on_minimap_input)
 	mm_panel.add_child(_minimap_rect)
 
 	# === CONTEXT SELECTION PANEL (Bottom-Right above dock) ===
 	_sel_panel = PanelContainer.new()
+	_sel_panel.name = "SelectionPanel"
 	_sel_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_sel_panel.offset_left = -190
-	_sel_panel.offset_top = -104
-	_sel_panel.offset_right = -4
-	_sel_panel.offset_bottom = -46
+	_sel_panel.offset_left = -206
+	_sel_panel.offset_top = -124
+	_sel_panel.offset_right = -6
+	_sel_panel.offset_bottom = -72
 	_sel_panel.visible = false
-	UIThemeHelper.style_panel(_sel_panel, Color(0.09, 0.12, 0.18, 0.94), Color("#ffd166"))
+	UIThemeHelper.style_panel(_sel_panel, Color("#f7f1de"), Color("#ffcc00"))
 	root.add_child(_sel_panel)
 
 	var sel_vb := HBoxContainer.new()
@@ -120,26 +141,28 @@ func _build_ui() -> void:
 
 	_sel_label = Label.new()
 	_sel_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sel_label.add_theme_font_size_override("font_size", 8)
+	_sel_label.add_theme_font_size_override("font_size", 7)
+	_sel_label.add_theme_color_override("font_color", Color("#183b66"))
 	_sel_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sel_vb.add_child(_sel_label)
 
 	_sel_action_btn = Button.new()
-	_sel_action_btn.custom_minimum_size = Vector2(64, 30)
-	UIThemeHelper.style_button(_sel_action_btn, Color("#2a9d8f"), Color("#e9c46a"), 8)
+	_sel_action_btn.custom_minimum_size = Vector2(58, 24)
+	UIThemeHelper.style_button(_sel_action_btn, Color("#dceeff"), Color("#2a75bb"), 7)
 	_sel_action_btn.pressed.connect(_on_sel_action_pressed)
 	sel_vb.add_child(_sel_action_btn)
 
 	# === BUILD PLACEMENT BANNER ===
 	_build_cancel_btn = Button.new()
+	_build_cancel_btn.name = "BuildCancel"
 	_build_cancel_btn.text = "Tap Peta u/ Bangun [Batal]"
 	_build_cancel_btn.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_build_cancel_btn.offset_left = -78
-	_build_cancel_btn.offset_top = 26
-	_build_cancel_btn.offset_right = 78
-	_build_cancel_btn.offset_bottom = 42
+	_build_cancel_btn.offset_left = -96
+	_build_cancel_btn.offset_top = 38
+	_build_cancel_btn.offset_right = 96
+	_build_cancel_btn.offset_bottom = 56
 	_build_cancel_btn.visible = false
-	UIThemeHelper.style_button(_build_cancel_btn, Color("#9b2226"), Color("#ffd166"), 7)
+	UIThemeHelper.style_button(_build_cancel_btn, Color("#ee1515"), Color("#ffcc00"), 7)
 	_build_cancel_btn.pressed.connect(func() -> void:
 		_world.pending_build_type = ""
 		refresh_hud()
@@ -148,18 +171,19 @@ func _build_ui() -> void:
 
 	# === BOTTOM ACTION DOCK ===
 	var dock := PanelContainer.new()
+	dock.name = "ActionDock"
 	dock.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	dock.offset_top = -58
-	UIThemeHelper.style_panel(dock, Color(0.08, 0.10, 0.15, 0.94), Color("#e9c46a"))
+	dock.offset_top = -66
+	UIThemeHelper.style_panel(dock, Color("#eaf3fb"), Color("#2a75bb"))
 	root.add_child(dock)
 
-	var dock_hb := HBoxContainer.new()
-	dock_hb.add_theme_constant_override("separation", 4)
-	dock.add_child(dock_hb)
+	var dock_vb := VBoxContainer.new()
+	dock_vb.add_theme_constant_override("separation", 2)
+	dock.add_child(dock_vb)
 
-	var tabs_vb := VBoxContainer.new()
-	tabs_vb.add_theme_constant_override("separation", 2)
-	dock_hb.add_child(tabs_vb)
+	var tabs_hb := HBoxContainer.new()
+	tabs_hb.add_theme_constant_override("separation", 4)
+	dock_vb.add_child(tabs_hb)
 
 	var tab_defs: Array[Dictionary] = [
 		{"id": "deck", "txt": "Deck"},
@@ -170,27 +194,38 @@ func _build_ui() -> void:
 		var tab_id: String = str(t_info["id"])
 		var tb := Button.new()
 		tb.text = str(t_info["txt"])
-		tb.custom_minimum_size = Vector2(48, 16)
-		UIThemeHelper.style_button(tb, Color("#1d3557"), Color("#4cc9f0"), 8)
+		tb.custom_minimum_size = Vector2(54, 16)
 		tb.pressed.connect(_switch_tab.bind(tab_id))
-		tabs_vb.add_child(tb)
+		tabs_hb.add_child(tb)
+		_tab_buttons[tab_id] = tb
+
+	var swipe_hint := Label.new()
+	swipe_hint.text = "Geser kartu untuk melihat lainnya  >"
+	swipe_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	swipe_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	swipe_hint.add_theme_font_size_override("font_size", 6)
+	swipe_hint.add_theme_color_override("font_color", Color("#53687a"))
+	tabs_hb.add_child(swipe_hint)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(0, 30)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	dock_hb.add_child(scroll)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	dock_vb.add_child(scroll)
 
 	_dock_content = HBoxContainer.new()
-	_dock_content.add_theme_constant_override("separation", 4)
+	_dock_content.add_theme_constant_override("separation", 5)
 	scroll.add_child(_dock_content)
 
 	_rebuild_dock()
+	_update_tab_buttons()
 	_build_overlays(root)
 
 
 func _make_res_label(col: Color) -> Label:
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", 8)
+	l.add_theme_font_size_override("font_size", 7)
 	l.add_theme_color_override("font_color", col)
 	return l
 
@@ -199,6 +234,16 @@ func _switch_tab(tab_id: String) -> void:
 	_active_tab = tab_id
 	AudioManager.play_sfx("tap")
 	_rebuild_dock()
+	_update_tab_buttons()
+
+
+func _update_tab_buttons() -> void:
+	for tab_id: String in _tab_buttons:
+		var button: Button = _tab_buttons[tab_id]
+		if tab_id == _active_tab:
+			UIThemeHelper.style_button(button, Color("#2a75bb"), Color("#ffcc00"), 7)
+		else:
+			UIThemeHelper.style_button(button, Color("#f7f1de"), Color("#8ab6dc"), 7)
 
 
 func _rebuild_dock() -> void:
@@ -213,15 +258,15 @@ func _rebuild_dock() -> void:
 			if sp.is_empty():
 				continue
 			var b := Button.new()
-			b.custom_minimum_size = Vector2(72, 42)
+			b.custom_minimum_size = Vector2(86, 30)
 			var cost: Dictionary = sp.get("cost", {})
 			var sp_name: String = str(sp.get("name", sp_id))
-			b.text = "%s\nW%d G%d F%d" % [sp_name.substr(0, 6), int(cost.get("wood", 0)), int(cost.get("gold", 0)), int(cost.get("food", 0))]
+			b.text = "%s\nW%d G%d F%d" % [sp_name, int(cost.get("wood", 0)), int(cost.get("gold", 0)), int(cost.get("food", 0))]
 			b.icon = PokemonDB.get_portrait(sp_id)
 			b.expand_icon = true
 			var role_str: String = str(sp.get("role", "fighter"))
 			var role_col: Color = GameConfig.ROLE_COLORS.get(role_str, Color("#457b9d"))
-			UIThemeHelper.style_button(b, role_col.darkened(0.55), role_col, 8)
+			UIThemeHelper.style_button(b, Color("#fff9e8"), role_col, 7)
 			b.pressed.connect(func() -> void: _world.try_summon_from_deck(sp_id))
 			_dock_content.add_child(b)
 
@@ -231,9 +276,9 @@ func _rebuild_dock() -> void:
 			var def: Dictionary = GameConfig.BUILDING_DEFS.get(b_type, {})
 			var cost: Dictionary = def.get("cost", {})
 			var b := Button.new()
-			b.custom_minimum_size = Vector2(76, 42)
+			b.custom_minimum_size = Vector2(82, 30)
 			b.text = "%s\nW%d S%d G%d" % [str(def.get("short", b_type)), int(cost.get("wood", 0)), int(cost.get("stone", 0)), int(cost.get("gold", 0))]
-			UIThemeHelper.style_button(b, Color("#264653"), Color("#e9c46a"), 8)
+			UIThemeHelper.style_button(b, Color("#dceeff"), Color("#2a75bb"), 7)
 			b.pressed.connect(func() -> void:
 				_world.pending_build_type = b_type
 				AudioManager.play_sfx("tap")
@@ -252,11 +297,11 @@ func _rebuild_dock() -> void:
 		]
 		for a: Dictionary in acts:
 			var b := Button.new()
-			b.custom_minimum_size = Vector2(72, 42)
+			b.custom_minimum_size = Vector2(82, 30)
 			b.text = str(a["txt"])
 			var btn_col: Color = a["col"]
 			var cb: Callable = a["fn"]
-			UIThemeHelper.style_button(b, Color("#1d3557"), btn_col, 8)
+			UIThemeHelper.style_button(b, Color("#fff9e8"), btn_col, 7)
 			b.pressed.connect(cb)
 			_dock_content.add_child(b)
 
@@ -268,21 +313,21 @@ func refresh_hud() -> void:
 	_lbl_wood.text = "Kayu:%d/%d" % [int(ec.res.get("wood", 0)), int(ec.get_cap("wood"))]
 	_lbl_stone.text = "Batu:%d/%d" % [int(ec.res.get("stone", 0)), int(ec.get_cap("stone"))]
 	_lbl_gold.text = "Emas:%d/%d" % [int(ec.res.get("gold", 0)), int(ec.get_cap("gold"))]
-	_lbl_food.text = "Food:%d/%d" % [int(ec.res.get("food", 0)), int(ec.get_cap("food"))]
+	_lbl_food.text = "Berry:%d/%d" % [int(ec.res.get("food", 0)), int(ec.get_cap("food"))]
 
 	if ec.recovery_timer > 0.0:
-		_lbl_status.text = "HANCUR %ds (-50%Kap/-30%Krj)" % int(ceilf(ec.recovery_timer))
+		_lbl_status.text = "DESA PULIH %ds" % int(ceilf(ec.recovery_timer))
 		_lbl_status.add_theme_color_override("font_color", Color("#ef476f"))
 	elif ec.king_on_throne:
-		_lbl_status.text = "Singgasana +15%"
-		_lbl_status.add_theme_color_override("font_color", Color("#06d6a0"))
+		_lbl_status.text = "Aula +15%"
+		_lbl_status.add_theme_color_override("font_color", Color("#397a3a"))
 	elif ec.is_starving:
-		_lbl_status.text = "Food Habis! (-20%)"
-		_lbl_status.add_theme_color_override("font_color", Color("#f4a261"))
+		_lbl_status.text = "LAPAR -20%"
+		_lbl_status.add_theme_color_override("font_color", Color("#ee1515"))
 	else:
 		var work_pct: int = int(roundf(float(ec.get_work_speed_multiplier()) * 100.0))
 		_lbl_status.text = "Kerja %d%%" % work_pct
-		_lbl_status.add_theme_color_override("font_color", Color("#4cc9f0"))
+		_lbl_status.add_theme_color_override("font_color", Color("#2a75bb"))
 
 	var rival_count: int = _world.enemy_cmd.get_remaining_rival_count() if _world.enemy_cmd != null else GameConfig.MAX_RIVALS
 	_lbl_wave.text = "Lawan:%d" % rival_count
@@ -371,42 +416,57 @@ func _update_minimap() -> void:
 
 
 func _on_minimap_input(event: InputEvent) -> void:
-	var pos := Vector2.ZERO
-	var pressed: bool = false
+	var screen_pos := Vector2.ZERO
+	var has_pointer := false
 	if event is InputEventScreenTouch:
 		var touch_ev := event as InputEventScreenTouch
 		if touch_ev.pressed:
-			pos = touch_ev.position
-			pressed = true
+			screen_pos = touch_ev.position
+			has_pointer = true
+	elif event is InputEventScreenDrag:
+		screen_pos = (event as InputEventScreenDrag).position
+		has_pointer = true
 	elif event is InputEventMouseButton:
 		var btn_ev := event as InputEventMouseButton
 		if btn_ev.pressed and btn_ev.button_index == MOUSE_BUTTON_LEFT:
-			pos = btn_ev.position
-			pressed = true
-	if pressed and _minimap_rect.size.x > 0 and _minimap_rect.size.y > 0:
-		var uv := Vector2(pos.x / _minimap_rect.size.x, pos.y / _minimap_rect.size.y)
-		var world_pos := Vector2(
-				clampf(uv.x, 0.0, 1.0) * float(_world.pmap.width * _world.pmap.tile_size),
-				clampf(uv.y, 0.0, 1.0) * float(_world.pmap.height * _world.pmap.tile_size)
-		)
-		_world.camera.focus_on(world_pos)
+			screen_pos = btn_ev.position
+			has_pointer = true
+	elif event is InputEventMouseMotion:
+		var motion_ev := event as InputEventMouseMotion
+		if (motion_ev.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			screen_pos = motion_ev.position
+			has_pointer = true
+	if not has_pointer or _minimap_rect.size.x <= 0.0 or _minimap_rect.size.y <= 0.0:
+		return
+
+	var local_pos: Vector2 = _minimap_rect.get_global_transform_with_canvas().affine_inverse() * screen_pos
+	var map_size := Vector2(float(_world.pmap.width), float(_world.pmap.height))
+	var map_scale: float = minf(_minimap_rect.size.x / map_size.x, _minimap_rect.size.y / map_size.y)
+	var displayed_size := map_size * map_scale
+	var displayed_origin := (_minimap_rect.size - displayed_size) * 0.5
+	var uv: Vector2 = (local_pos - displayed_origin) / displayed_size
+	var world_pos := Vector2(
+		clampf(uv.x, 0.0, 1.0) * float(_world.pmap.width * _world.pmap.tile_size),
+		clampf(uv.y, 0.0, 1.0) * float(_world.pmap.height * _world.pmap.tile_size)
+	)
+	_world.camera.focus_on(world_pos)
 
 
 func _build_overlays(root: Control) -> void:
 	# Pause Overlay
 	_pause_overlay = ColorRect.new()
 	_pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_pause_overlay.color = Color(0.03, 0.05, 0.08, 0.78)
+	_pause_overlay.color = Color(0.08, 0.24, 0.40, 0.72)
 	_pause_overlay.visible = false
 	root.add_child(_pause_overlay)
 
 	var p_card := PanelContainer.new()
 	p_card.set_anchors_preset(Control.PRESET_CENTER)
-	p_card.offset_left = -90
-	p_card.offset_top = -55
-	p_card.offset_right = 90
-	p_card.offset_bottom = 55
-	UIThemeHelper.style_panel(p_card)
+	p_card.offset_left = -100
+	p_card.offset_top = -58
+	p_card.offset_right = 100
+	p_card.offset_bottom = 58
+	UIThemeHelper.style_panel(p_card, Color("#f7f1de"), Color("#ffcc00"))
 	_pause_overlay.add_child(p_card)
 
 	var p_vb := VBoxContainer.new()
@@ -417,17 +477,18 @@ func _build_overlays(root: Control) -> void:
 	pt.text = "JEDA PERMAINAN"
 	pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pt.add_theme_font_size_override("font_size", 10)
+	pt.add_theme_color_override("font_color", Color("#183b66"))
 	p_vb.add_child(pt)
 
 	var btn_res := Button.new()
 	btn_res.text = "Lanjutkan"
-	UIThemeHelper.style_button(btn_res, Color("#2a9d8f"), Color("#e9c46a"), 8)
+	UIThemeHelper.style_button(btn_res, Color("#2a75bb"), Color("#ffcc00"), 8)
 	btn_res.pressed.connect(_toggle_pause)
 	p_vb.add_child(btn_res)
 
 	var btn_sfx := Button.new()
 	btn_sfx.text = "Audio: Aktif"
-	UIThemeHelper.style_button(btn_sfx, Color("#264653"), Color("#4cc9f0"), 8)
+	UIThemeHelper.style_button(btn_sfx, Color("#dceeff"), Color("#2a75bb"), 8)
 	btn_sfx.pressed.connect(func() -> void:
 		var nxt: bool = not bool(AudioManager.bgm_enabled)
 		AudioManager.set_bgm_enabled(nxt)
@@ -438,7 +499,7 @@ func _build_overlays(root: Control) -> void:
 
 	var btn_menu := Button.new()
 	btn_menu.text = "Keluar ke Menu"
-	UIThemeHelper.style_button(btn_menu, Color("#9b2226"), Color("#e9c46a"), 8)
+	UIThemeHelper.style_button(btn_menu, Color("#ee1515"), Color("#ffcc00"), 8)
 	btn_menu.pressed.connect(func() -> void:
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
@@ -448,17 +509,17 @@ func _build_overlays(root: Control) -> void:
 	# End Game Overlay
 	_end_overlay = ColorRect.new()
 	_end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_end_overlay.color = Color(0.03, 0.04, 0.07, 0.85)
+	_end_overlay.color = Color(0.08, 0.24, 0.40, 0.78)
 	_end_overlay.visible = false
 	root.add_child(_end_overlay)
 
 	var e_card := PanelContainer.new()
 	e_card.set_anchors_preset(Control.PRESET_CENTER)
-	e_card.offset_left = -125
-	e_card.offset_top = -70
-	e_card.offset_right = 125
-	e_card.offset_bottom = 70
-	UIThemeHelper.style_panel(e_card)
+	e_card.offset_left = -135
+	e_card.offset_top = -74
+	e_card.offset_right = 135
+	e_card.offset_bottom = 74
+	UIThemeHelper.style_panel(e_card, Color("#f7f1de"), Color("#ffcc00"))
 	_end_overlay.add_child(e_card)
 
 	var e_vb := VBoxContainer.new()
@@ -474,6 +535,7 @@ func _build_overlays(root: Control) -> void:
 	_end_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_end_body.add_theme_font_size_override("font_size", 8)
+	_end_body.add_theme_color_override("font_color", Color("#183b66"))
 	e_vb.add_child(_end_body)
 
 	var e_hb := HBoxContainer.new()
@@ -483,13 +545,13 @@ func _build_overlays(root: Control) -> void:
 
 	var btn_again := Button.new()
 	btn_again.text = "Main Lagi"
-	UIThemeHelper.style_button(btn_again, Color("#2a9d8f"), Color("#ffd166"), 8)
+	UIThemeHelper.style_button(btn_again, Color("#2a75bb"), Color("#ffcc00"), 8)
 	btn_again.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/GameWorld.tscn"))
 	e_hb.add_child(btn_again)
 
 	var btn_home := Button.new()
 	btn_home.text = "Menu Utama"
-	UIThemeHelper.style_button(btn_home, Color("#264653"), Color("#4cc9f0"), 8)
+	UIThemeHelper.style_button(btn_home, Color("#dceeff"), Color("#2a75bb"), 8)
 	btn_home.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/MainMenu.tscn"))
 	e_hb.add_child(btn_home)
 

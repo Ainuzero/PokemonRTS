@@ -32,6 +32,43 @@ func _ready() -> void:
 
 	if world.pmap.width != 96 or world.pmap.height != 72:
 		failures.append("small map dimensions were not applied")
+	var visible_half := get_viewport().get_visible_rect().size * 0.5 / world.camera.zoom
+	if world.camera.position.x < visible_half.x - 1.0 or world.camera.position.y < visible_half.y - 1.0:
+		failures.append("camera exposed the area outside the map at the screen edge")
+	var wide_viewport := SubViewport.new()
+	wide_viewport.size = Vector2i(600, 270)
+	add_child(wide_viewport)
+	var wide_camera := TouchCamera.new()
+	wide_viewport.add_child(wide_camera)
+	wide_camera.configure_bounds(96, 72, GameConfig.TILE_SIZE)
+	wide_camera.focus_on(Vector2(168.0, 576.0))
+	var wide_half := wide_viewport.get_visible_rect().size * 0.5 / wide_camera.zoom
+	if wide_camera.position.x < wide_half.x - 1.0:
+		failures.append("camera exposed the map edge on a wide mobile aspect ratio")
+	wide_viewport.queue_free()
+
+	var hud := world._hud as GameHUD
+	var hud_root := hud.get_node("HUDRoot") as Control
+	var top_bar := hud_root.get_node("TopBar") as Control
+	var minimap_panel := hud_root.get_node("MiniMapPanel") as Control
+	var action_dock := hud_root.get_node("ActionDock") as Control
+	if action_dock.position.y < top_bar.size.y:
+		failures.append("top bar and action dock overlap")
+	if minimap_panel.position.y + minimap_panel.size.y > action_dock.position.y:
+		failures.append("minimap is obscured by the action dock")
+	if not hud._lbl_food.text.begins_with("Berry:") or hud._lbl_status.text.begins_with("Berry:"):
+		failures.append("resource bar displays a duplicate food label")
+
+	var minimap_center := hud._minimap_rect.size * 0.5
+	var minimap_screen_center := hud._minimap_rect.get_global_transform_with_canvas() * minimap_center
+	var minimap_tap := InputEventMouseButton.new()
+	minimap_tap.button_index = MOUSE_BUTTON_LEFT
+	minimap_tap.pressed = true
+	minimap_tap.position = minimap_screen_center
+	hud._on_minimap_input(minimap_tap)
+	var map_center := Vector2(world.pmap.width * world.pmap.tile_size, world.pmap.height * world.pmap.tile_size) * 0.5
+	if world.camera.position.distance_to(map_center) > 1.0:
+		failures.append("minimap tap did not focus the camera on its selected map position")
 	if world.enemy_cmd.get_remaining_rival_count() != GameConfig.MAX_RIVALS:
 		failures.append("match did not create ten rivals")
 	if world.enemy_kings.size() != GameConfig.MAX_RIVALS:
