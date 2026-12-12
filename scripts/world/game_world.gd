@@ -39,8 +39,18 @@ func _ready() -> void:
 	pmap = ProceduralMap.new()
 	add_child(pmap)
 	var gen_info: Dictionary = pmap.generate()
-	_player_spawn = gen_info.get("player_spawn", Vector2.ZERO)
-	_enemy_spawn = gen_info.get("enemy_spawn", Vector2.ZERO)
+
+	var map_px_w: float = float(GameConfig.MAP_W * GameConfig.TILE_SIZE)
+	var map_px_h: float = float(GameConfig.MAP_H * GameConfig.TILE_SIZE)
+	var fallback_player := Vector2(float(GameConfig.TILE_SIZE * 8), map_px_h - float(GameConfig.TILE_SIZE * 8))
+	var fallback_enemy := Vector2(map_px_w - float(GameConfig.TILE_SIZE * 8), float(GameConfig.TILE_SIZE * 8))
+
+	_player_spawn = gen_info.get("player_spawn", fallback_player)
+	_enemy_spawn = gen_info.get("enemy_spawn", fallback_enemy)
+	if _player_spawn.length_squared() < 10.0:
+		_player_spawn = fallback_player
+	if _enemy_spawn.length_squared() < 10.0:
+		_enemy_spawn = fallback_enemy
 
 	nav = FlowAStarNav.new()
 	add_child(nav)
@@ -60,25 +70,30 @@ func _ready() -> void:
 	_ui_container.z_index = 40
 	add_child(_ui_container)
 
+	# 1. Pasang & pusatkan kamera ke titik spawn pemain lebih awal
 	camera = TouchCamera.new()
 	add_child(camera)
 	camera.make_current()
 	camera.focus_on(_player_spawn)
 	camera.world_tapped.connect(_on_world_tapped)
 
+	# 2. Pasang HUD lebih awal agar tombol kontrol dan minimap langsung tampil
+	_hud = GameHUD.new()
+	add_child(_hud)
+	_hud.setup(self)
+
+	# 3. Buka area pandang awal di sekitar spawn pemain sebelum entitas selesai dipasang
+	fog.update_vision([{"pos": _player_spawn, "radius": 8}])
+
+	# 4. Pasang bangunan, Raja/Ratu, dan pasukan awal
 	_setup_starting_entities()
 
 	enemy_cmd = EnemyCommander.new()
 	add_child(enemy_cmd)
 	enemy_cmd.setup(self)
 
-	# Pasang HUD
-	var hud_script: GDScript = load("res://scripts/ui/game_hud.gd")
-	_hud = hud_script.new()
-	add_child(_hud)
-	_hud.setup(self)
-
 	_update_fog_now()
+	hud_dirty.emit()
 
 
 func _process(delta: float) -> void:
@@ -107,9 +122,10 @@ func _setup_starting_entities() -> void:
 	king.king_died.connect(_on_king_died)
 	king.throne_state_changed.connect(_on_king_throne_changed)
 
-	# 2 Worker/Scout awal dari slot utama deck pemain
-	spawn_pokemon_unit(GameState.deck_worker_id, 0, _player_spawn + Vector2(-34, 34))
-	spawn_pokemon_unit(GameState.deck_worker_id, 0, _player_spawn + Vector2(34, 34))
+	# 2 Worker/Scout awal dari slot utama deck yang sudah disusun pemain
+	var worker_id: String = GameState.deck_worker_id if GameState.deck_worker_id != "" else "caterpie"
+	spawn_pokemon_unit(worker_id, 0, _player_spawn + Vector2(-34, 34))
+	spawn_pokemon_unit(worker_id, 0, _player_spawn + Vector2(34, 34))
 	select_unit_only(king)
 
 	# Markas AI Musuh
@@ -160,12 +176,14 @@ func try_summon_from_deck(sp_id: String) -> bool:
 	else:
 		spawn_b = get_team_building("gym", 0)
 		if spawn_b == null:
-			show_floating_text("Butuh Gym untuk melatih unit tempur!", king.global_position + Vector2(0, -24), Color("#ffadad"))
+			if is_instance_valid(king):
+				show_floating_text("Butuh Gym untuk melatih unit tempur!", king.global_position + Vector2(0, -24), Color("#ffadad"))
 			AudioManager.play_sfx("alert")
 			return false
 
 	if spawn_b == null or spawn_b.hp <= 0.0:
-		show_floating_text("Tidak ada Base/Kemah Darurat!", king.global_position + Vector2(0, -24), Color("#ffadad"))
+		if is_instance_valid(king):
+			show_floating_text("Tidak ada Base/Kemah Darurat!", king.global_position + Vector2(0, -24), Color("#ffadad"))
 		AudioManager.play_sfx("alert")
 		return false
 
@@ -286,18 +304,15 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 	if match_ended:
 		return
 
-	# 1. Jika sedang mode bangun bangunan
 	if pending_build_type != "":
 		try_place_building(pending_build_type, world_pos)
 		return
 
-	# 2. Cek apakah men-tap King
 	if is_instance_valid(king) and king.hp > 0.0 and king.global_position.distance_to(world_pos) <= 18.0:
 		select_unit_only(king)
 		AudioManager.play_sfx("select")
 		return
 
-	# 3. Cek apakah men-tap unit pemain
 	for u in units:
 		if is_instance_valid(u) and u.hp > 0.0 and u.team == 0:
 			if u.global_position.distance_to(world_pos) <= 16.0:
@@ -305,7 +320,6 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 				AudioManager.play_sfx("select")
 				return
 
-	# 4. Cek apakah men-tap musuh -> perintahkan pasukan terpilih menyerang
 	var tapped_enemy: Node2D = null
 	for u in units:
 		if is_instance_valid(u) and u.hp > 0.0 and u.team == 1 and u.visible:
@@ -331,7 +345,6 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 		AudioManager.play_sfx("command")
 		return
 
-	# 5. Cek apakah men-tap bangunan pemain
 	for b in buildings:
 		if is_instance_valid(b) and b.hp > 0.0 and b.team == 0:
 			if b.global_position.distance_to(world_pos) <= 24.0:
@@ -346,7 +359,6 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 				hud_dirty.emit()
 				return
 
-	# 6. Tap peta -> gerakkan unit/King yang sedang dipilih!
 	if not selected_units.is_empty():
 		var count: int = selected_units.size()
 		for i in range(count):
@@ -384,9 +396,10 @@ func _update_fog_now() -> void:
 	for b in buildings:
 		if is_instance_valid(b) and b.hp > 0.0 and b.team == 0:
 			revealers.append({"pos": b.global_position, "radius": b.vision_tiles})
+	if revealers.is_empty():
+		revealers.append({"pos": _player_spawn, "radius": 8})
 	fog.update_vision(revealers)
 
-	# Sembunyikan bangunan musuh yang belum pernah dieksplorasi
 	for b in buildings:
 		if is_instance_valid(b) and b.team == 1:
 			b.visible = bool(fog.is_explored_world(b.global_position))
