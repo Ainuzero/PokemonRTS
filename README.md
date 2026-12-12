@@ -5,7 +5,8 @@ Game fan-made RTS 2D bertema Pokémon untuk Android, dibuat dengan **Godot 4.3**
 ## Konsep pertandingan
 - Pilih King/Queen, kesulitan AI (Mudah/Normal/Sulit), dan ukuran peta sebelum mulai.
 - Setiap match berisi pemain melawan **10 rival**. Tiap rival memiliki satu Base, Gym, dan King/Queen; markas ditempatkan acak di peta.
-- Ukuran peta: **Kecil 96x72**, **Besar 128x96**, atau **Masif 160x120** tile.
+- Ukuran peta: **Kecil 96x72**, **Besar 128x96**, **Masif 160x120**, **Raksasa 192x144**, atau **Kolose 224x168** tile.
+- Pekerja pemain otomatis mengumpulkan sumber daya. Rival memulai dengan Base, Gym, Farm, pekerja, dan pasukan penjaga; selama 2,5 menit pertama mereka memperluas ekonomi sebelum melancarkan serangan, kecuali sedang mempertahankan markas.
 - AI memakai behavior tree Beehave dan pathfinding AStarGrid2D lokal. Tidak memerlukan koneksi internet atau layanan AI eksternal.
 - Bangun ekonomi, latih Pokémon dari deck, kendalikan King/Queen, lalu kalahkan rival dengan menghancurkan markas atau mengalahkan pemimpinnya.
 

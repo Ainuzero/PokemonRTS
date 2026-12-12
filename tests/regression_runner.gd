@@ -5,7 +5,7 @@ func _ready() -> void:
 	AudioManager.bgm_enabled = false
 	AudioManager.sfx_enabled = false
 	var failures: Array[String] = []
-	for size_id in ["small", "large", "massive"]:
+	for size_id in ["small", "large", "massive", "huge", "colossal"]:
 		var map_check := ProceduralMap.new()
 		map_check.configure(size_id)
 		add_child(map_check)
@@ -75,19 +75,52 @@ func _ready() -> void:
 		failures.append("match did not create ten rival rulers")
 
 	var rival_bases := 0
+	var rival_farms := 0
 	for building in world.buildings:
 		if is_instance_valid(building) and building.team != 0 and building.building_type == "base":
 			rival_bases += 1
+		if is_instance_valid(building) and building.team != 0 and building.building_type == "farm":
+			rival_farms += 1
 	if rival_bases != GameConfig.MAX_RIVALS:
 		failures.append("match did not create ten rival bases")
+	if rival_farms != GameConfig.MAX_RIVALS:
+		failures.append("rivals did not start with economy buildings")
 
-	var rival_started_attack := false
+	var player_workers: Array = []
+	for unit in world.get_units_for_team(0):
+		if unit.role == "worker":
+			player_workers.append(unit)
+	if player_workers.size() < 2:
+		failures.append("starting deck did not create two actual worker units")
+	else:
+		var worker_resources_before: Dictionary = {
+			"wood": _resource_total(world.pmap, "wood"),
+			"stone": _resource_total(world.pmap, "stone"),
+		}
+		var player_wood_before := float(world.economy.res["wood"])
+		var player_stone_before := float(world.economy.res["stone"])
+		await get_tree().create_timer(4.0).timeout
+		if _resource_total(world.pmap, "wood") >= int(worker_resources_before["wood"]) and _resource_total(world.pmap, "stone") >= int(worker_resources_before["stone"]):
+			failures.append("starting workers did not automatically gather any resources")
+		if float(world.economy.res["wood"]) <= player_wood_before + 4.0 and float(world.economy.res["stone"]) <= player_stone_before + 2.0:
+			failures.append("starting workers did not add gathered resources to the player economy")
+
+	for rival_state: Dictionary in world.enemy_cmd._rivals:
+		rival_state["opening_build_timer"] = 0.0
+	world.enemy_cmd._think_rivals()
+	var rival_mines := 0
+	var rival_opening_attacked := false
+	for building in world.buildings:
+		if is_instance_valid(building) and building.team != 0 and building.building_type == "mine":
+			rival_mines += 1
 	for unit in world.get_units_for_team(1):
-		if unit.is_moving():
-			rival_started_attack = true
+		if unit.role != "worker" and unit.manual_target_enemy != null:
+			rival_opening_attacked = true
 			break
-	if not rival_started_attack:
-		failures.append("rival AI did not send units toward a hostile base")
+	if rival_mines == 0:
+		failures.append("rival opening AI did not build its economy")
+	if rival_opening_attacked:
+		failures.append("rival AI attacked before completing its opening")
 
 	var rival := world.get_team_base(1)
 	var rival_king: KingUnit = null
@@ -97,6 +130,17 @@ func _ready() -> void:
 			break
 	if rival == null or rival_king == null or rival.global_position.distance_to(rival_king.global_position) > 80.0:
 		failures.append("a rival ruler did not spawn near its base")
+
+	world.match_time = GameConfig.RIVAL_OPENING_SECONDS
+	world.enemy_cmd._think_rivals()
+	await get_tree().create_timer(0.2).timeout
+	var rival_started_attack := false
+	for unit in world.get_units_for_team(1):
+		if unit.role != "worker" and unit.is_moving():
+			rival_started_attack = true
+			break
+	if not rival_started_attack:
+		failures.append("rival AI did not transition from its opening into an attack")
 
 	if rival != null:
 		var attacker: PokemonUnit = world.get_units_for_team(0)[0]
@@ -115,10 +159,44 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
+	var king_select_scene := load("res://scenes/KingSelectScreen.tscn") as PackedScene
+	var king_select := king_select_scene.instantiate() as Control
+	add_child(king_select)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var select_layout := king_select.get_node("Layout") as Control
+	var select_footer := select_layout.get_node("Footer") as Control
+	var map_picker := select_layout.find_child("MapSizePicker", true, false) as OptionButton
+	if select_footer.get_global_rect().end.y > get_viewport().get_visible_rect().end.y + 1.0:
+		failures.append("King/Queen selection footer is clipped off-screen")
+	if map_picker == null or map_picker.item_count != GameConfig.MAP_SIZES.size():
+		failures.append("map-size selection does not list all map presets")
+	king_select.queue_free()
+	await get_tree().process_frame
+
+	GameState.map_size = "colossal"
+	var colossal_world := GameWorld.new()
+	add_child(colossal_world)
+	await get_tree().create_timer(0.5).timeout
+	if colossal_world.pmap.width != 224 or colossal_world.pmap.height != 168:
+		failures.append("colossal map does not initialize in a live match")
+	if colossal_world.enemy_cmd.get_remaining_rival_count() != GameConfig.MAX_RIVALS:
+		failures.append("colossal map does not initialize all rival factions")
+	colossal_world.queue_free()
+	await get_tree().process_frame
+
 	if failures.size() > 0:
 		for failure in failures:
 			push_error(failure)
 		get_tree().quit(1)
 	else:
-		print("Regression checks passed: map sizes, rival AI/combat, camera bounds, HUD layout, and minimap input.")
+		print("Regression checks passed: worker economy, rival openings, large map runtime, selection layout, camera and HUD.")
 		get_tree().quit()
+
+
+func _resource_total(pmap: ProceduralMap, resource_type: String) -> int:
+	var total := 0
+	for resource_node: Dictionary in pmap.resource_nodes:
+		if str(resource_node["type"]) == resource_type:
+			total += int(resource_node["amount"])
+	return total

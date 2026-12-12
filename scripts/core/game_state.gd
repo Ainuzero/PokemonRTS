@@ -8,7 +8,7 @@ var ruler_gender := "king" # "king" atau "queen"
 var ruler_hair := "classic"
 var ruler_name := "Arthur"
 var difficulty := "normal" # "easy", "normal", "hard"
-var map_size := "large" # "small", "large", "massive"
+var map_size := "large" # Map size preset ID from GameConfig.MAP_SIZES.
 
 # Slot 0 wajib Worker/Scout utama; Slot 1..9 adalah Fighter/Tank/Healer/Stealth
 var deck_worker_id := "caterpie"

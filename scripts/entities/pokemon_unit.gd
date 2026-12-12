@@ -97,10 +97,11 @@ func _physics_process(delta: float) -> void:
 		_gather_cooldown -= delta
 	_target_path_timer -= delta
 
-	if is_instance_valid(manual_target_enemy) and float(manual_target_enemy.get("hp")) <= 0.0:
-		manual_target_enemy = null
-		if manual_order:
-			manual_order = false
+	if manual_target_enemy != null:
+		if not is_instance_valid(manual_target_enemy) or float(manual_target_enemy.get("hp")) <= 0.0:
+			manual_target_enemy = null
+			if manual_order:
+				manual_order = false
 	if is_instance_valid(manual_target_enemy):
 		var target_distance: float = global_position.distance_to(manual_target_enemy.global_position)
 		if target_distance <= atk_range:
@@ -271,6 +272,8 @@ func perform_gather(res_node: Dictionary) -> void:
 		elif rtype == "stone":
 			AudioManager.play_sfx("mine")
 		gain_exp(8)
+	elif amt > 0 and team != 0 and _world != null and _world.enemy_cmd != null:
+		_world.enemy_cmd.record_harvest(team, rtype, amt)
 
 
 func gain_exp(amount: int) -> void:
@@ -373,8 +376,13 @@ func ai_worker_step() -> void:
 	if manual_order or _world == null or _world.pmap == null:
 		return
 	var resource: Dictionary = _world.pmap.find_nearest_resource(global_position, assigned_res_type)
+	if resource.is_empty() and assigned_res_type != "":
+		assigned_res_type = ""
+		resource = _world.pmap.find_nearest_resource(global_position)
 	if resource.is_empty():
 		_worker_target_id = -1
+		_path = PackedVector2Array()
+		_path_idx = 0
 		return
 	var resource_id: int = int(resource["id"])
 	if _worker_target_id != resource_id:

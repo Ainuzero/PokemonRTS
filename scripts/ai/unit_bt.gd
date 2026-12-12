@@ -23,6 +23,21 @@ class UnitBrain extends Node:
 		if world == null:
 			return
 
+		if unit.role == "worker":
+			var nearby_threat: Node2D = _find_nearby_threat(world)
+			if nearby_threat != null:
+				unit.set_auto_target(nearby_threat)
+			else:
+				unit.manual_target_enemy = null
+				unit.ai_worker_step()
+			return
+
+		if unit.team != 0 and float(world.match_time) < GameConfig.RIVAL_OPENING_SECONDS:
+			var opening_threat: Node2D = _find_nearby_threat(world)
+			if opening_threat != null:
+				unit.set_auto_target(opening_threat)
+			return
+
 		var best_target: Node2D = null
 		var best_dist: float = unit.vision_tiles * GameConfig.TILE_SIZE
 		for target: Node2D in world.get_hostile_targets(unit.team):
@@ -37,15 +52,24 @@ class UnitBrain extends Node:
 			unit.set_auto_target(best_target)
 			return
 
-		if unit.role == "worker":
-			if unit.manual_target_enemy == null:
-				unit.ai_worker_step()
-		elif unit.role == "healer":
+		if unit.role == "healer":
 			if unit.manual_target_enemy == null:
 				unit.ai_healer_step()
 		elif unit.role == "scout":
 			if unit.manual_target_enemy == null:
 				unit.ai_scout_step()
+
+	func _find_nearby_threat(world: Node) -> Node2D:
+		var closest: Node2D = null
+		var closest_distance: float = unit.atk_range + 12.0
+		for target: Node2D in world.get_hostile_targets(unit.team):
+			if not is_instance_valid(target) or float(target.get("hp")) <= 0.0:
+				continue
+			var distance: float = unit.global_position.distance_to(target.global_position)
+			if distance < closest_distance:
+				closest = target
+				closest_distance = distance
+		return closest
 
 
 static func create_tree_for_unit(unit: PokemonUnit) -> UnitBrain:

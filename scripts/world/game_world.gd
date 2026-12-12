@@ -122,10 +122,16 @@ func _setup_starting_entities() -> void:
 	king.king_died.connect(_on_king_died)
 	king.throne_state_changed.connect(_on_king_throne_changed)
 
-	# 2 Worker/Scout awal dari slot utama deck yang sudah disusun pemain
+	# Always seed actual workers so the opening economy does not depend on deck choices.
 	var worker_id: String = GameState.deck_worker_id if GameState.deck_worker_id != "" else "caterpie"
-	spawn_pokemon_unit(worker_id, 0, _player_spawn + Vector2(-34, 34))
-	spawn_pokemon_unit(worker_id, 0, _player_spawn + Vector2(34, 34))
+	if str(PokemonDB.get_species(worker_id).get("role", "")) != "worker":
+		worker_id = "caterpie"
+	var worker_a := spawn_pokemon_unit(worker_id, 0, _player_spawn + Vector2(-34, 34))
+	var worker_b := spawn_pokemon_unit(worker_id, 0, _player_spawn + Vector2(34, 34))
+	if worker_a.role == "worker":
+		worker_a.assigned_res_type = "wood"
+	if worker_b.role == "worker":
+		worker_b.assigned_res_type = "stone"
 	select_unit_only(king)
 
 	economy.recalculate_caps(buildings)

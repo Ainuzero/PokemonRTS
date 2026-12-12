@@ -9,10 +9,13 @@ const MAP_SIZES := {
 	"small": Vector2i(96, 72),
 	"large": Vector2i(128, 96),
 	"massive": Vector2i(160, 120),
+	"huge": Vector2i(192, 144),
+	"colossal": Vector2i(224, 168),
 }
 const MAX_RIVALS := 10
 const PLAYER_UNIT_LIMIT := 24
-const RIVAL_UNIT_LIMIT := 5
+const RIVAL_UNIT_LIMIT := 7
+const RIVAL_OPENING_SECONDS := 150.0
 
 
 func get_map_dimensions(size_id: String) -> Vector2i:

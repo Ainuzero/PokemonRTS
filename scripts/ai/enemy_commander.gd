@@ -21,13 +21,13 @@ func setup(world_ref: GameWorld, enemy_spawns: Array[Vector2]) -> void:
 	match GameState.difficulty:
 		"easy":
 			_train_interval = 42.0
-			_unit_limit = 3
+			_unit_limit = 5
 		"hard":
 			_train_interval = 18.0
-			_unit_limit = 5
+			_unit_limit = 7
 		_:
 			_train_interval = 28.0
-			_unit_limit = 4
+			_unit_limit = 6
 
 	for i in mini(enemy_spawns.size(), GameConfig.MAX_RIVALS):
 		_create_rival(i + 1, enemy_spawns[i])
@@ -45,6 +45,7 @@ func _create_rival(team_id: int, base_pos: Vector2) -> void:
 	var base := _world.spawn_building("base", team_id, base_pos, 1)
 	var gym_pos := base_pos + Vector2(48.0, 24.0)
 	var gym := _world.spawn_building("gym", team_id, gym_pos, 1)
+	var farm := _world.spawn_building("farm", team_id, base_pos + Vector2(54.0, -30.0), 1)
 
 	var rival_king := KingUnit.new()
 	_world.add_child(rival_king)
@@ -54,18 +55,26 @@ func _create_rival(team_id: int, base_pos: Vector2) -> void:
 	rival_king.king_died.connect(_world._on_enemy_king_died.bind(rival_king))
 	_world.enemy_kings.append(rival_king)
 
+	var wood_worker := _world.spawn_pokemon_unit("caterpie", team_id, base_pos + Vector2(-42.0, 14.0))
+	wood_worker.assigned_res_type = "wood"
+	var stone_worker := _world.spawn_pokemon_unit("geodude", team_id, base_pos + Vector2(42.0, 16.0))
+	stone_worker.assigned_res_type = "stone"
 	var pool: Array = RIVAL_POOLS[(team_id - 1) % RIVAL_POOLS.size()]
 	var first_id: String = str(pool[(team_id + 1) % pool.size()])
 	var second_id: String = str(pool[(team_id + 2) % pool.size()])
-	_world.spawn_pokemon_unit(first_id, team_id, base_pos + Vector2(-42.0, 14.0))
-	_world.spawn_pokemon_unit(second_id, team_id, base_pos + Vector2(42.0, 16.0))
+	_world.spawn_pokemon_unit(first_id, team_id, base_pos + Vector2(-24.0, 48.0))
+	_world.spawn_pokemon_unit(second_id, team_id, base_pos + Vector2(28.0, 50.0))
 
 	_rivals.append({
 		"team": team_id,
 		"base": base,
 		"gym": gym,
+		"farm": farm,
 		"king": rival_king,
 		"train_timer": _train_interval * randf_range(0.35, 0.8),
+		"opening_build_timer": randf_range(16.0, 24.0),
+		"opening_buildings": ["mine", "lumberjack", "aula"],
+		"resources": {"wood": 180.0, "stone": 140.0, "gold": 100.0, "food": 160.0},
 	})
 
 
@@ -74,6 +83,15 @@ func _process(delta: float) -> void:
 		return
 	for rival in _rivals:
 		rival["train_timer"] = maxf(0.0, float(rival["train_timer"]) - delta)
+		rival["opening_build_timer"] = maxf(0.0, float(rival["opening_build_timer"]) - delta)
+
+
+func record_harvest(team_id: int, resource_type: String, amount: int) -> void:
+	for rival in _rivals:
+		if int(rival["team"]) == team_id:
+			var resources: Dictionary = rival["resources"]
+			resources[resource_type] = float(resources.get(resource_type, 0.0)) + float(amount)
+			return
 
 
 func _think_rivals() -> void:
@@ -86,29 +104,87 @@ func _think_rivals() -> void:
 		if not is_instance_valid(base) or base.hp <= 0.0:
 			continue
 
+		var is_opening: bool = _world.match_time < GameConfig.RIVAL_OPENING_SECONDS
+		if is_opening and float(rival["opening_build_timer"]) <= 0.0 and not rival["opening_buildings"].is_empty():
+			_try_build_opening_structure(rival, base)
+
 		var nearby_hostiles: Array[Node2D] = []
 		for target: Node2D in _world.get_hostile_targets(team_id):
-			if is_instance_valid(target) and float(target.get("hp")) > 0.0 and base.global_position.distance_to(target.global_position) <= 176.0:
+			if is_instance_valid(target) and float(target.get("hp")) > 0.0 and base.global_position.distance_to(target.global_position) <= 120.0:
 				nearby_hostiles.append(target)
-		var attack_target := _nearest_hostile_base(team_id, base.global_position)
+		var attack_target: Node2D = null
 		if not nearby_hostiles.is_empty():
 			nearby_hostiles.sort_custom(func(a: Node2D, b: Node2D) -> bool:
 				return base.global_position.distance_squared_to(a.global_position) < base.global_position.distance_squared_to(b.global_position)
 			)
 			attack_target = nearby_hostiles[0]
+		elif not is_opening:
+			attack_target = _nearest_hostile_base(team_id, base.global_position)
 
 		if attack_target != null:
 			for unit in _world.get_units_for_team(team_id):
-				if is_instance_valid(unit):
+				if is_instance_valid(unit) and unit.role != "worker":
 					unit.set_auto_target(attack_target)
 
 		if is_instance_valid(rival_king) and rival_king.hp > 0.0:
 			if not nearby_hostiles.is_empty():
 				rival_king.order_attack(attack_target)
 
-		if float(rival["train_timer"]) <= 0.0 and _world.get_units_for_team(team_id).size() < _unit_limit:
+		if not is_opening and float(rival["train_timer"]) <= 0.0 and _world.get_units_for_team(team_id).size() < _unit_limit:
 			_train_rival(team_id, base)
 			rival["train_timer"] = _train_interval * randf_range(0.8, 1.2)
+
+
+func _try_build_opening_structure(rival: Dictionary, base: RTSBuilding) -> void:
+	var build_queue: Array = rival["opening_buildings"]
+	var building_type: String = str(build_queue[0])
+	var definition: Dictionary = GameConfig.BUILDING_DEFS.get(building_type, {})
+	var cost: Dictionary = definition.get("cost", {})
+	var resources: Dictionary = rival["resources"]
+	for resource_type: String in cost:
+		if float(resources.get(resource_type, 0.0)) < float(cost[resource_type]):
+			rival["opening_build_timer"] = 6.0
+			return
+
+	var position := _find_opening_building_position(base, building_type)
+	if position == Vector2.ZERO:
+		rival["opening_build_timer"] = 10.0
+		return
+
+	for resource_type: String in cost:
+		resources[resource_type] = float(resources.get(resource_type, 0.0)) - float(cost[resource_type])
+	_world.spawn_building(building_type, int(rival["team"]), position, 1)
+	build_queue.pop_front()
+	rival["opening_build_timer"] = 26.0
+
+
+func _find_opening_building_position(base: RTSBuilding, building_type: String) -> Vector2:
+	var offsets: Array[Vector2] = []
+	match building_type:
+		"mine":
+			offsets = [Vector2(-58, 28), Vector2(0, 78), Vector2(-64, -36)]
+		"lumberjack":
+			offsets = [Vector2(-58, -34), Vector2(66, 42), Vector2(0, -78)]
+		"aula":
+			offsets = [Vector2(0, 82), Vector2(76, -48), Vector2(-72, 78)]
+		_:
+			offsets = [Vector2(64, 54), Vector2(-72, 50)]
+
+	for offset: Vector2 in offsets:
+		var candidate: Vector2 = base.global_position + offset
+		var tile: Vector2i = _world.pmap.world_to_tile(candidate)
+		if candidate.x < 32.0 or candidate.y < 32.0 or candidate.x >= _world.pmap.width * _world.pmap.tile_size - 32.0 or candidate.y >= _world.pmap.height * _world.pmap.tile_size - 32.0:
+			continue
+		if not _world.pmap.is_walkable_tile(tile.x, tile.y):
+			continue
+		var occupied := false
+		for building in _world.buildings:
+			if is_instance_valid(building) and building.hp > 0.0 and building.global_position.distance_to(candidate) < 52.0:
+				occupied = true
+				break
+		if not occupied:
+			return _world.pmap.tile_to_world(tile)
+	return Vector2.ZERO
 
 
 func _nearest_hostile_base(team_id: int, from_pos: Vector2) -> Node2D:
