@@ -102,17 +102,17 @@ func _physics_process(delta: float) -> void:
 
 	# Pergerakan sepanjang path AStarGrid2D
 	if _path_idx < _path.size():
-		var target := _path[_path_idx]
-		var diff := target - global_position
-		var dist := diff.length()
-		var eff_spd := spd
+		var target: Vector2 = _path[_path_idx]
+		var diff: Vector2 = target - global_position
+		var dist: float = diff.length()
+		var eff_spd: float = spd
 		if team == 0 and _world != null and _world.economy != null and role == "worker":
-			eff_spd *= _world.economy.get_work_speed_multiplier()
+			eff_spd *= float(_world.economy.get_work_speed_multiplier())
 		if dist <= 3.5:
 			global_position = target
 			_path_idx += 1
 		else:
-			var dir := diff / dist
+			var dir: Vector2 = diff / dist
 			global_position += dir * eff_spd * delta
 			_update_walk_anim(dir)
 	else:
@@ -123,7 +123,7 @@ func _physics_process(delta: float) -> void:
 
 	# Sembunyikan unit musuh jika berada di luar jarak pandang Fog of War pemain
 	if team == 1 and _world != null and _world.fog != null:
-		var vis := _world.fog.is_visible_world(global_position) and not cloaked
+		var vis: bool = bool(_world.fog.is_visible_world(global_position)) and not cloaked
 		visible = vis
 
 
@@ -160,14 +160,14 @@ func is_moving() -> bool:
 func perform_attack(target: Node2D) -> void:
 	if _atk_cooldown > 0.0 or not is_instance_valid(target):
 		return
-	var work_mult := 1.0
+	var work_mult: float = 1.0
 	if team == 0 and _world != null and _world.economy != null and _world.economy.is_starving:
 		work_mult = 0.80
 	_atk_cooldown = 0.85 / work_mult
 
-	var dmg := atk * work_mult
+	var dmg: float = atk * work_mult
 	# Bonus ambush untuk unit stealth
-	var was_cloaked := cloaked
+	var was_cloaked: bool = cloaked
 	if cloaked:
 		dmg *= 1.45
 		cloaked = false
@@ -190,9 +190,9 @@ func perform_attack(target: Node2D) -> void:
 	_update_walk_anim((target.global_position - global_position).normalized())
 
 	if _world != null and _world.vfx != null:
-		var fx := "crit" if was_cloaked else ("fire" if ("Fire" in types) else "hit")
+		var fx: String = "crit" if was_cloaked else ("fire" if ("Fire" in types) else "hit")
 		_world.vfx.spawn_vfx(fx, target.global_position, 0.55)
-	if team == 0 or (_world != null and _world.fog != null and _world.fog.is_visible_world(global_position)):
+	if team == 0 or (_world != null and _world.fog != null and bool(_world.fog.is_visible_world(global_position))):
 		AudioManager.play_sfx("crit" if was_cloaked else "attack")
 
 	# Cek kill untuk EXP & Evolusi
@@ -204,7 +204,7 @@ func perform_heal(ally: Node2D) -> void:
 	if _atk_cooldown > 0.0 or not is_instance_valid(ally):
 		return
 	_atk_cooldown = 1.15
-	var heal_amt := 14.0 + atk * 0.65
+	var heal_amt: float = 14.0 + atk * 0.65
 	ally.heal(heal_amt)
 	if _world != null and _world.vfx != null:
 		_world.vfx.spawn_vfx("heal", ally.global_position + Vector2(0, -6), 0.50)
@@ -216,14 +216,14 @@ func perform_heal(ally: Node2D) -> void:
 func perform_gather(res_node: Dictionary) -> void:
 	if _gather_cooldown > 0.0 or res_node.is_empty():
 		return
-	var work_mult := 1.0
-	var mine_lv := 1
+	var work_mult: float = 1.0
+	var mine_lv: int = 1
 	if team == 0 and _world != null and _world.economy != null:
-		work_mult = _world.economy.get_work_speed_multiplier()
-		mine_lv = _world.get_highest_building_level("mine")
+		work_mult = float(_world.economy.get_work_speed_multiplier())
+		mine_lv = int(_world.get_highest_building_level("mine"))
 
 	_gather_cooldown = maxf(0.45, 1.15 / maxf(0.3, work_mult))
-	var res := _world.pmap.harvest_node(int(res_node["id"]), 6)
+	var res: Dictionary = _world.pmap.harvest_node(int(res_node["id"]), 6)
 	var amt: int = int(res.get("amount", 0))
 	var rtype: String = str(res.get("type", ""))
 	if amt > 0 and team == 0 and _world != null and _world.economy != null:
@@ -242,8 +242,8 @@ func perform_gather(res_node: Dictionary) -> void:
 func gain_exp(amount: int) -> void:
 	exp += amount
 	if exp >= 100 and species_data.get("evolves_to", "") != "":
-		var can_auto := (team == 1)
-		if team == 0 and _world != null and _world.has_building("gym", 0):
+		var can_auto: bool = (team == 1)
+		if team == 0 and _world != null and bool(_world.has_building("gym", 0)):
 			can_auto = true
 		if can_auto:
 			evolve_now()
@@ -253,7 +253,7 @@ func evolve_now() -> bool:
 	var next_id: String = str(species_data.get("evolves_to", ""))
 	if next_id == "":
 		return false
-	var prev_pct := clampf(hp / maxf(1.0, max_hp), 0.2, 1.0)
+	var prev_pct: float = clampf(hp / maxf(1.0, max_hp), 0.2, 1.0)
 	species_id = next_id
 	_apply_species_stats(next_id)
 	hp = max_hp * prev_pct + max_hp * 0.25
@@ -282,8 +282,8 @@ func take_damage(amount: float) -> void:
 		_refresh_stealth_visual()
 	if _anim_sprite != null:
 		_anim_sprite.modulate = Color(1.6, 0.5, 0.5)
-		var tw := create_tween()
-		var base_col := Color.WHITE if team == 0 else Color(1.0, 0.72, 0.72)
+		var tw: Tween = create_tween()
+		var base_col: Color = Color.WHITE if team == 0 else Color(1.0, 0.72, 0.72)
 		tw.tween_property(_anim_sprite, "modulate", base_col, 0.12)
 	queue_redraw()
 	if hp <= 0.0:
@@ -307,7 +307,7 @@ func set_selected(val: bool) -> void:
 func _refresh_stealth_visual() -> void:
 	if _anim_sprite == null:
 		return
-	var base := Color.WHITE if team == 0 else Color(1.0, 0.72, 0.72)
+	var base: Color = Color.WHITE if team == 0 else Color(1.0, 0.72, 0.72)
 	base.a = 0.45 if cloaked else 1.0
 	_anim_sprite.modulate = base
 
@@ -316,10 +316,10 @@ func _update_walk_anim(dir: Vector2) -> void:
 	if dir.length_squared() < 0.01 or _anim_sprite == null:
 		return
 	_last_dir = dir
-	var angle := dir.angle() # 0 = right, PI/2 = down
-	var oct := wrapi(int(roundf(angle / (PI / 4.0))), 0, 8)
+	var angle: float = dir.angle() # 0 = right, PI/2 = down
+	var oct: int = wrapi(int(roundf(angle / (PI / 4.0))), 0, 8)
 	# oct: 0=right, 1=down_right, 2=down, 3=down_left, 4=left, 5=up_left, 6=up, 7=up_right
-	var anim_map := ["right", "down_right", "down", "down_left", "left", "up_left", "up", "up_right"]
+	var anim_map: Array[String] = ["right", "down_right", "down", "down_left", "left", "up_left", "up", "up_right"]
 	var target_anim: String = anim_map[oct]
 	if _anim_sprite.animation != target_anim:
 		_anim_sprite.play(target_anim)
@@ -335,10 +335,11 @@ func _setup_behavior_tree() -> void:
 func _draw() -> void:
 	if selected:
 		draw_arc(Vector2.ZERO, 12.0, 0.0, TAU, 18, Color("#4cc9f0"), 1.3)
-	var bw := 18.0
-	var pct := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
+	var bw: float = 18.0
+	var pct: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
+
 	draw_rect(Rect2(Vector2(-9, -15), Vector2(bw, 2.5)), Color(0.08, 0.08, 0.1, 0.85))
-	var col := Color("#06d6a0") if team == 0 else Color("#ef476f")
+	var col: Color = Color("#06d6a0") if team == 0 else Color("#ef476f")
 	draw_rect(Rect2(Vector2(-8.5, -14.5), Vector2((bw - 1.0) * pct, 1.5)), col)
 	if exp >= 70 and species_data.get("evolves_to", "") != "":
 		draw_circle(Vector2(10, -14), 2.0, Color("#ffd166"))
