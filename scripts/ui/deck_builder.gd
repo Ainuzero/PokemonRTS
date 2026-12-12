@@ -2,13 +2,13 @@ extends Control
 ## DeckBuilderScreen: Pembuat Deck 10 Kartu (1 Worker/Scout utama + 9 Fighter/Tank/Healer/Stealth)
 ## dari database 50 spesies Pokémon (Bulbasaur #0001 s/d Piloswine #0221).
 
-var _filter_role := "all"
+var _filter_role: String = "all"
 var _catalog_grid: GridContainer
 var _deck_strip: HBoxContainer
 var _info_lbl: Label
 var _slot_lbl: Label
 var _btn_set_slot1: Button
-var _selected_species_id := "bulbasaur"
+var _selected_species_id: String = "bulbasaur"
 
 
 func _ready() -> void:
@@ -26,7 +26,10 @@ func _build_ui() -> void:
 
 	var main_vb := VBoxContainer.new()
 	main_vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	main_vb.offset_left = 6; main_vb.offset_top = 4; main_vb.offset_right = -6; main_vb.offset_bottom = -4
+	main_vb.offset_left = 6
+	main_vb.offset_top = 4
+	main_vb.offset_right = -6
+	main_vb.offset_bottom = -4
 	main_vb.add_theme_constant_override("separation", 4)
 	add_child(main_vb)
 
@@ -38,13 +41,13 @@ func _build_ui() -> void:
 	var btn_back := Button.new()
 	btn_back.text = "< Menu"
 	UIThemeHelper.style_button(btn_back, Color("#3d405b"), Color("#adb5bd"), 7)
-	btn_back.pressed.connect(func():
+	btn_back.pressed.connect(func() -> void:
 		GameState.save_profile()
 		get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
 	)
 	hdr_hb.add_child(btn_back)
 
-	for rf in [
+	var filters: Array[Dictionary] = [
 		{"id": "all", "txt": "Semua(50)"},
 		{"id": "worker", "txt": "Worker"},
 		{"id": "scout", "txt": "Scout"},
@@ -52,12 +55,14 @@ func _build_ui() -> void:
 		{"id": "tank", "txt": "Tank"},
 		{"id": "stealth", "txt": "Stealth"},
 		{"id": "healer", "txt": "Healer"},
-	]:
+	]
+	for rf: Dictionary in filters:
+		var role_id: String = str(rf["id"])
 		var fb := Button.new()
-		fb.text = rf["txt"]
+		fb.text = str(rf["txt"])
 		UIThemeHelper.style_button(fb, Color("#1d3557"), Color("#4cc9f0"), 6)
-		fb.pressed.connect(func():
-			_filter_role = rf["id"]
+		fb.pressed.connect(func() -> void:
+			_filter_role = role_id
 			AudioManager.play_sfx("tap")
 			_refresh_catalog()
 		)
@@ -104,8 +109,8 @@ func _build_ui() -> void:
 	_btn_set_slot1.text = "Set Slot 1 (Worker/Scout)"
 	_btn_set_slot1.visible = false
 	UIThemeHelper.style_button(_btn_set_slot1, Color("#3a5a40"), Color("#ffd166"), 6)
-	_btn_set_slot1.pressed.connect(func():
-		var sp := PokemonDB.get_species(_selected_species_id)
+	_btn_set_slot1.pressed.connect(func() -> void:
+		var sp: Dictionary = PokemonDB.get_species(_selected_species_id)
 		var r: String = str(sp.get("role", ""))
 		if r == "worker" or r == "scout":
 			GameState.deck_worker_id = _selected_species_id
@@ -127,18 +132,20 @@ func _build_ui() -> void:
 	p_grid.add_theme_constant_override("v_separation", 3)
 	det_vb.add_child(p_grid)
 
-	for pr in [
+	var presets: Array[Dictionary] = [
 		{"id": "balanced", "txt": "Seimbang"},
 		{"id": "sky_rush", "txt": "Udara"},
 		{"id": "iron_wall", "txt": "Tank"},
 		{"id": "shadow_ops", "txt": "Stealth"},
-	]:
+	]
+	for pr: Dictionary in presets:
+		var preset_id: String = str(pr["id"])
 		var pb := Button.new()
-		pb.text = pr["txt"]
+		pb.text = str(pr["txt"])
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UIThemeHelper.style_button(pb, Color("#264653"), Color("#06d6a0"), 6)
-		pb.pressed.connect(func():
-			GameState.apply_preset(pr["id"])
+		pb.pressed.connect(func() -> void:
+			GameState.apply_preset(preset_id)
 			AudioManager.play_sfx("select")
 			_refresh_deck_strip()
 		)
@@ -147,7 +154,7 @@ func _build_ui() -> void:
 	var btn_fight := Button.new()
 	btn_fight.text = "Mainkan Deck Ini!"
 	UIThemeHelper.style_button(btn_fight, Color("#2a9d8f"), Color("#ffd166"), 8)
-	btn_fight.pressed.connect(func():
+	btn_fight.pressed.connect(func() -> void:
 		GameState.save_profile()
 		get_tree().change_scene_to_file("res://scenes/GameWorld.tscn")
 	)
@@ -181,18 +188,18 @@ func _build_ui() -> void:
 func _refresh_catalog() -> void:
 	for c in _catalog_grid.get_children():
 		c.queue_free()
-	var list := PokemonDB.get_all_species() if _filter_role == "all" else PokemonDB.get_species_by_role(_filter_role)
-	for sp in list:
-		var sp_id: String = sp["id"]
-		var role: String = sp["role"]
+	var list: Array = PokemonDB.get_all_species() if _filter_role == "all" else PokemonDB.get_species_by_role(_filter_role)
+	for sp: Dictionary in list:
+		var sp_id: String = str(sp["id"])
+		var role: String = str(sp["role"])
 		var col: Color = GameConfig.ROLE_COLORS.get(role, Color("#457b9d"))
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(56, 36)
-		b.text = "#%03d\n%s" % [int(sp["dex"]), sp["name"].substr(0, 7)]
+		b.text = "#%03d\n%s" % [int(sp["dex"]), str(sp["name"]).substr(0, 7)]
 		b.icon = PokemonDB.get_portrait(sp_id)
 		b.expand_icon = true
 		UIThemeHelper.style_button(b, col.darkened(0.60), col, 6)
-		b.pressed.connect(func():
+		b.pressed.connect(func() -> void:
 			_selected_species_id = sp_id
 			_show_species_info(sp_id)
 			_add_to_deck(sp)
@@ -201,17 +208,15 @@ func _refresh_catalog() -> void:
 
 
 func _add_to_deck(sp: Dictionary) -> void:
-	var sp_id: String = sp["id"]
-	var role: String = sp["role"]
+	var sp_id: String = str(sp["id"])
+	var role: String = str(sp["role"])
 	AudioManager.play_sfx("select")
 	if role == "worker" or role == "scout":
-		# Jika sudah ada di slot worker atau belum, tawarkan masuk slot worker atau slot 9 kartu jika scout
 		if role == "worker":
 			GameState.deck_worker_id = sp_id
 		else:
 			if GameState.deck_worker_id == sp_id:
 				return
-			# Scout bisa jadi Worker/Scout utama atau masuk ke slot tempur
 			if not (sp_id in GameState.deck_combat_ids):
 				GameState.deck_combat_ids.pop_back()
 				GameState.deck_combat_ids.push_front(sp_id)
@@ -228,40 +233,45 @@ func _refresh_deck_strip() -> void:
 	for c in _deck_strip.get_children():
 		c.queue_free()
 
-	var full := GameState.get_full_deck()
+	var full: Array = GameState.get_full_deck()
 	_slot_lbl.text = "DECK AKTIF (%d/10): [Slot 1 = Worker/Scout Utama] + [Slot 2-10 = Pasukan]" % full.size()
-	for i in full.size():
-		var sp_id: String = full[i]
-		var sp := PokemonDB.get_species(sp_id)
+	for i in range(full.size()):
+		var sp_id: String = str(full[i])
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(42, 30)
 		b.icon = PokemonDB.get_portrait(sp_id)
 		b.expand_icon = true
-		b.text = ("W1" if i == 0 else str(i + 1))
-		var border := Color("#ffd166") if i == 0 else Color("#4cc9f0")
+		b.text = "W1" if i == 0 else str(i + 1)
+		var border: Color = Color("#ffd166") if i == 0 else Color("#4cc9f0")
 		UIThemeHelper.style_button(b, Color("#1b263b"), border, 6)
-		b.pressed.connect(func(): _show_species_info(sp_id))
+		b.pressed.connect(func() -> void: _show_species_info(sp_id))
 		_deck_strip.add_child(b)
 
 
 func _show_species_info(sp_id: String) -> void:
-	var sp := PokemonDB.get_species(sp_id)
+	var sp: Dictionary = PokemonDB.get_species(sp_id)
 	if sp.is_empty():
 		return
 	var r: String = str(sp.get("role", ""))
 	if _btn_set_slot1 != null:
 		_btn_set_slot1.visible = (r == "worker" or r == "scout")
-	var evo := str(sp.get("evolves_to", ""))
-	var evo_txt := PokemonDB.get_species(evo).get("name", "-") if evo != "" else "Final"
-	var vis_bonus := " (+Bonus)" if PokemonDB.has_vision_bonus(sp) else ""
+	var evo: String = str(sp.get("evolves_to", ""))
+	var evo_txt: String = str(PokemonDB.get_species(evo).get("name", "-")) if evo != "" else "Final"
+	var vis_bonus: String = " (+Bonus)" if bool(PokemonDB.has_vision_bonus(sp)) else ""
+	var types_arr: Array = sp.get("types", [])
+	var types_str: String = "/".join(PackedStringArray(types_arr))
+	var role_label: String = str(GameConfig.ROLE_LABELS.get(r, r))
 	_info_lbl.text = "#%03d %s\nTipe: %s\nPeran: %s\nHP:%d ATK:%d SPD:%d\nVis:%d%s | Food:%0.1f\nEvo: %s\n%s" % [
 		int(sp["dex"]),
-		sp["name"],
-		"/".join(sp["types"]),
-		GameConfig.ROLE_LABELS.get(sp["role"], sp["role"]),
-		int(sp["hp"]), int(sp["atk"]), int(sp["spd"]),
-		int(sp["vision"]), vis_bonus,
+		str(sp["name"]),
+		types_str,
+		role_label,
+		int(sp["hp"]),
+		int(sp["atk"]),
+		int(sp["spd"]),
+		int(sp["vision"]),
+		vis_bonus,
 		float(sp["upkeep"]),
 		evo_txt,
-		sp.get("ability", "")
+		str(sp.get("ability", "")),
 	]
