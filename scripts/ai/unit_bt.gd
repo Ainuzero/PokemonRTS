@@ -1,69 +1,78 @@
 extends Node
 class_name UnitBTFactory
-## UnitBTFactory: Pengendali perilaku otonom unit Pokémon (Worker mengumpulkan sumber daya /
-## Scout patroli & mendeteksi musuh / Pasukan mengejar & menyerang target terdekat)
-## secara mandiri tanpa bergantung pada addon beehave eksternal.
+## Lightweight per-unit decision loop for combat, scouting, healing, and gathering.
 
 
 class UnitBrain extends Node:
-	var unit: Node2D
+	var unit: PokemonUnit
 	var _think_timer: float = 0.0
 
 	func _process(delta: float) -> void:
-		if not is_instance_valid(unit):
-			return
-		if "hp" in unit and float(unit.hp) <= 0.0:
+		if not is_instance_valid(unit) or unit.hp <= 0.0:
 			return
 		_think_timer += delta
-		if _think_timer < 0.25:
+		if _think_timer < 0.35:
 			return
 		_think_timer = 0.0
 		_tick_ai()
 
 	func _tick_ai() -> void:
-		if not ("world" in unit) or unit.world == null:
+		if not is_instance_valid(unit) or unit.manual_order:
 			return
-		var w: Node = unit.world
-		var role: String = str(unit.role) if "role" in unit else "fighter"
-
-		# Jika sedang menjalankan perintah manual pemain, biarkan bergerak
-		if "manual_order" in unit and bool(unit.manual_order):
+		var world: Node = unit.get_ai_world()
+		if world == null:
 			return
 
-		if role == "worker":
-			if unit.has_method("ai_worker_step"):
+		if unit.role == "worker":
+			var nearby_threat: Node2D = _find_nearby_threat(world)
+			if nearby_threat != null:
+				unit.set_auto_target(nearby_threat)
+			else:
+				unit.manual_target_enemy = null
 				unit.ai_worker_step()
 			return
 
-		# Cari musuh terdekat dalam jangkauan pandang
-		var enemy_team: int = 1 if int(unit.team) == 0 else 0
-		var vision_px: float = float(unit.vision_tiles * GameConfig.TILE_SIZE) if "vision_tiles" in unit else 96.0
+		if unit.team != 0 and float(world.match_time) < GameConfig.RIVAL_OPENING_SECONDS:
+			var opening_threat: Node2D = _find_nearby_threat(world)
+			if opening_threat != null:
+				unit.set_auto_target(opening_threat)
+			return
+
 		var best_target: Node2D = null
-		var best_dist: float = vision_px
+		var best_dist: float = unit.vision_tiles * GameConfig.TILE_SIZE
+		for target: Node2D in world.get_hostile_targets(unit.team):
+			if not is_instance_valid(target) or float(target.get("hp")) <= 0.0:
+				continue
+			var distance: float = unit.global_position.distance_to(target.global_position)
+			if distance < best_dist:
+				best_dist = distance
+				best_target = target
 
-		if w.has_method("get_units_for_team"):
-			for eu in w.get_units_for_team(enemy_team):
-				if is_instance_valid(eu) and float(eu.hp) > 0.0:
-					var d: float = unit.global_position.distance_to(eu.global_position)
-					if d < best_dist:
-						best_dist = d
-						best_target = eu
+		if best_target != null:
+			unit.set_auto_target(best_target)
+			return
 
-		if best_target == null and w.has_method("get_buildings_for_team"):
-			for eb in w.get_buildings_for_team(enemy_team):
-				if is_instance_valid(eb) and float(eb.hp) > 0.0:
-					var d: float = unit.global_position.distance_to(eb.global_position)
-					if d < best_dist:
-						best_dist = d
-						best_target = eb
+		if unit.role == "healer":
+			if unit.manual_target_enemy == null:
+				unit.ai_healer_step()
+		elif unit.role == "scout":
+			if unit.manual_target_enemy == null:
+				unit.ai_scout_step()
 
-		if best_target != null and unit.has_method("order_attack"):
-			unit.order_attack(best_target)
-		elif role == "scout" and unit.has_method("ai_scout_step"):
-			unit.ai_scout_step()
+	func _find_nearby_threat(world: Node) -> Node2D:
+		var closest: Node2D = null
+		var closest_distance: float = unit.atk_range + 12.0
+		for target: Node2D in world.get_hostile_targets(unit.team):
+			if not is_instance_valid(target) or float(target.get("hp")) <= 0.0:
+				continue
+			var distance: float = unit.global_position.distance_to(target.global_position)
+			if distance < closest_distance:
+				closest = target
+				closest_distance = distance
+		return closest
 
 
-static func create_tree_for_unit(unit: Node2D) -> Node:
+static func create_tree_for_unit(unit: PokemonUnit) -> UnitBrain:
 	var brain := UnitBrain.new()
 	brain.name = "UnitBrain"
 	brain.unit = unit

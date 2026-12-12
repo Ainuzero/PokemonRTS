@@ -8,6 +8,7 @@ var ruler_gender := "king" # "king" atau "queen"
 var ruler_hair := "classic"
 var ruler_name := "Arthur"
 var difficulty := "normal" # "easy", "normal", "hard"
+var map_size := "large" # Map size preset ID from GameConfig.MAP_SIZES.
 
 # Slot 0 wajib Worker/Scout utama; Slot 1..9 adalah Fighter/Tank/Healer/Stealth
 var deck_worker_id := "caterpie"
@@ -81,6 +82,7 @@ func save_profile() -> void:
 		"ruler_hair": ruler_hair,
 		"ruler_name": ruler_name,
 		"difficulty": difficulty,
+		"map_size": map_size,
 		"deck_worker_id": deck_worker_id,
 		"deck_combat_ids": deck_combat_ids,
 	}
@@ -101,7 +103,12 @@ func load_profile() -> void:
 	ruler_gender = str(parsed.get("ruler_gender", ruler_gender))
 	ruler_hair = str(parsed.get("ruler_hair", ruler_hair))
 	ruler_name = str(parsed.get("ruler_name", ruler_name))
-	difficulty = str(parsed.get("difficulty", difficulty))
+	var saved_difficulty := str(parsed.get("difficulty", difficulty))
+	if saved_difficulty in ["easy", "normal", "hard"]:
+		difficulty = saved_difficulty
+	var saved_map_size := str(parsed.get("map_size", map_size))
+	if GameConfig.MAP_SIZES.has(saved_map_size):
+		map_size = saved_map_size
 	deck_worker_id = str(parsed.get("deck_worker_id", deck_worker_id))
 	var arr = parsed.get("deck_combat_ids", [])
 	if typeof(arr) == TYPE_ARRAY and arr.size() == 9:

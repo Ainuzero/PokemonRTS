@@ -5,7 +5,7 @@ class_name TouchCamera
 
 signal world_tapped(world_pos: Vector2)
 
-var min_zoom: float = 0.65
+var min_zoom: float = 0.75
 var max_zoom: float = 2.40
 var world_bounds: Rect2 = Rect2(0.0, 0.0, float(GameConfig.MAP_W * GameConfig.TILE_SIZE), float(GameConfig.MAP_H * GameConfig.TILE_SIZE))
 
@@ -20,6 +20,7 @@ var _mouse_dragging: bool = false
 func _ready() -> void:
 	zoom = Vector2(1.15, 1.15)
 	position_smoothing_enabled = false
+	get_viewport().size_changed.connect(_clamp_pos)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -62,7 +63,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	elif event is InputEventMouseButton:
 		# Abaikan mouse emulasi dari sentuhan layar agar tidak double-tap di Android
-		if event.device == InputEvent.DEVICE_ID_TOUCH_MOUSE:
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
 			return
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -85,7 +86,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			world_tapped.emit(_screen_to_world(mb.position))
 
 	elif event is InputEventMouseMotion and _mouse_dragging:
-		if event.device == InputEvent.DEVICE_ID_TOUCH_MOUSE:
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
 			return
 		var mm := event as InputEventMouseMotion
 		if mm.position.distance_to(_tap_start_pos) > 7.0:
@@ -100,6 +101,15 @@ func focus_on(world_pos: Vector2) -> void:
 	_clamp_pos()
 
 
+func zoom_by(factor: float) -> void:
+	_apply_zoom(zoom.x * factor)
+
+
+func configure_bounds(map_width: int, map_height: int, map_tile_size: int) -> void:
+	world_bounds = Rect2(0.0, 0.0, float(map_width * map_tile_size), float(map_height * map_tile_size))
+	_clamp_pos()
+
+
 func _apply_zoom(target_zoom: float) -> void:
 	var z: float = clampf(target_zoom, min_zoom, max_zoom)
 	zoom = Vector2(z, z)
@@ -107,8 +117,16 @@ func _apply_zoom(target_zoom: float) -> void:
 
 
 func _clamp_pos() -> void:
-	position.x = clampf(position.x, world_bounds.position.x + 64.0, world_bounds.end.x - 64.0)
-	position.y = clampf(position.y, world_bounds.position.y + 48.0, world_bounds.end.y - 48.0)
+	var viewport_size := get_viewport_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	var half_view := viewport_size * 0.5 / zoom
+	var min_x := world_bounds.position.x + half_view.x
+	var max_x := world_bounds.end.x - half_view.x
+	var min_y := world_bounds.position.y + half_view.y
+	var max_y := world_bounds.end.y - half_view.y
+	position.x = (min_x + max_x) * 0.5 if min_x > max_x else clampf(position.x, min_x, max_x)
+	position.y = (min_y + max_y) * 0.5 if min_y > max_y else clampf(position.y, min_y, max_y)
 
 
 func _get_two_finger_dist() -> float:

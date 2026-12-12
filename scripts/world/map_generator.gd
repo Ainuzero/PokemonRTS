@@ -28,12 +28,17 @@ func _ready() -> void:
 	_load_decor_textures()
 
 
+func configure(size_id: String) -> void:
+	var dimensions: Vector2i = GameConfig.get_map_dimensions(size_id)
+	width = dimensions.x
+	height = dimensions.y
+
+
 func generate(seed_val: int = 0) -> Dictionary:
 	if seed_val == 0:
 		_rng.randomize()
 		seed_val = _rng.randi()
-	else:
-		_rng.seed = seed_val
+	_rng.seed = seed_val
 
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_val
@@ -47,9 +52,9 @@ func generate(seed_val: int = 0) -> Dictionary:
 	detail_noise.frequency = 0.14
 
 	tiles.resize(width * height)
-	var player_center := Vector2i(11, height - 12)
-	var enemy_center := Vector2i(width - 12, 11)
+	var player_center := Vector2i(10, height / 2)
 	var mid_center := Vector2i(width / 2, height / 2)
+	var enemy_centers := _make_enemy_centers()
 
 	for y in height:
 		for x in width:
@@ -72,26 +77,59 @@ func generate(seed_val: int = 0) -> Dictionary:
 
 			# Pastikan zona desa pemain, musuh, dan jalur tengah layak bangun
 			var dp := Vector2(x - player_center.x, y - player_center.y).length()
-			var de := Vector2(x - enemy_center.x, y - enemy_center.y).length()
 			var dm := Vector2(x - mid_center.x, y - mid_center.y).length()
-			if dp < 9.5 or de < 9.5:
+			var in_spawn_zone := dp < 9.5
+			for enemy_center: Vector2i in enemy_centers:
+				if Vector2(x - enemy_center.x, y - enemy_center.y).length() < 9.5:
+					in_spawn_zone = true
+					break
+			if in_spawn_zone:
 				tiles[idx] = TILE_GRASS
 			elif dm < 6.0:
 				tiles[idx] = TILE_MEADOW
 
-	# Jamin jembatan darat di diagonal agar AI & pemain selalu bisa saling serang
+	# Ensure every faction has a land route to the shared map interior.
 	_carve_corridor(player_center, mid_center)
-	_carve_corridor(mid_center, enemy_center)
+	for enemy_center: Vector2i in enemy_centers:
+		_carve_corridor(mid_center, enemy_center)
 
 	_render_terrain_texture(detail_noise)
-	_spawn_resource_nodes(player_center, enemy_center, mid_center, detail_noise)
+	_spawn_resource_nodes(player_center, enemy_centers, mid_center, detail_noise)
+
+	var enemy_spawns: Array[Vector2] = []
+	for center: Vector2i in enemy_centers:
+		enemy_spawns.append(Vector2(center) * float(tile_size) + Vector2(8, 8))
 
 	return {
 		"seed": seed_val,
 		"player_spawn": Vector2(player_center) * float(tile_size) + Vector2(8, 8),
-		"enemy_spawn": Vector2(enemy_center) * float(tile_size) + Vector2(8, 8),
+		"enemy_spawns": enemy_spawns,
 		"mid_point": Vector2(mid_center) * float(tile_size) + Vector2(8, 8),
 	}
+
+
+func _make_enemy_centers() -> Array[Vector2i]:
+	var xs: Array[float] = [0.23, 0.47, 0.71, 0.89]
+	var ys: Array[float] = [0.16, 0.50, 0.84]
+	var slots: Array[Vector2i] = []
+	for y_ratio: float in ys:
+		for x_ratio: float in xs:
+			slots.append(Vector2i(roundi(width * x_ratio), roundi(height * y_ratio)))
+	for i in range(slots.size() - 1, 0, -1):
+		var swap_index := _rng.randi_range(0, i)
+		var tmp := slots[i]
+		slots[i] = slots[swap_index]
+		slots[swap_index] = tmp
+
+	var centers: Array[Vector2i] = []
+	for i in GameConfig.MAX_RIVALS:
+		var slot: Vector2i = slots[i]
+		var jitter := Vector2i(_rng.randi_range(-3, 3), _rng.randi_range(-3, 3))
+		centers.append(Vector2i(
+			clampi(slot.x + jitter.x, 12, width - 12),
+			clampi(slot.y + jitter.y, 10, height - 10)
+		))
+	return centers
 
 
 func _carve_corridor(a: Vector2i, b: Vector2i) -> void:
@@ -218,7 +256,7 @@ func _render_terrain_texture(detail_noise: FastNoiseLite) -> void:
 	_terrain_sprite.texture = ImageTexture.create_from_image(img)
 
 
-func _spawn_resource_nodes(p_center: Vector2i, e_center: Vector2i, m_center: Vector2i, detail_noise: FastNoiseLite) -> void:
+func _spawn_resource_nodes(p_center: Vector2i, enemy_centers: Array[Vector2i], m_center: Vector2i, detail_noise: FastNoiseLite) -> void:
 	if _res_container == null:
 		_res_container = Node2D.new()
 		_res_container.z_index = 2
@@ -237,7 +275,9 @@ func _spawn_resource_nodes(p_center: Vector2i, e_center: Vector2i, m_center: Vec
 		{"off": Vector2i(6, 2), "type": "stone"},
 		{"off": Vector2i(3, 6), "type": "stone"},
 	]
-	for center in [p_center, e_center]:
+	var spawn_centers: Array[Vector2i] = [p_center]
+	spawn_centers.append_array(enemy_centers)
+	for center: Vector2i in spawn_centers:
 		for s in starter_offsets:
 			var tile: Vector2i = center + s["off"]
 			if is_walkable_tile(tile.x, tile.y):
@@ -257,7 +297,12 @@ func _spawn_resource_nodes(p_center: Vector2i, e_center: Vector2i, m_center: Vec
 			var tile := Vector2i(x + _rng.randi_range(-1, 1), y + _rng.randi_range(-1, 1))
 			if not is_walkable_tile(tile.x, tile.y):
 				continue
-			if Vector2(tile - p_center).length() < 7.5 or Vector2(tile - e_center).length() < 7.5:
+			var near_spawn := Vector2(tile - p_center).length() < 7.5
+			for enemy_center: Vector2i in enemy_centers:
+				if Vector2(tile - enemy_center).length() < 7.5:
+					near_spawn = true
+					break
+			if near_spawn:
 				continue
 			if Vector2(tile - m_center).length() < 3.5:
 				continue

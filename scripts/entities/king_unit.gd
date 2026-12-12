@@ -17,13 +17,17 @@ var selected := false
 
 var gender := "king"
 var hair_id := "classic"
+var ruler_name := ""
 
 var is_on_throne := false
 var throne_target: RTSBuilding = null
 var is_retreating := false
+var _attack_target: Node2D = null
 
 var _path: PackedVector2Array = PackedVector2Array()
 var _path_idx := 0
+var _attack_cooldown := 0.0
+var _target_path_timer := 0.0
 var _sprite: Sprite2D
 var _anim_timer := 0.0
 var _anim_frame := 0
@@ -31,10 +35,12 @@ var _world: Node = null
 var _aura_label: Label
 
 
-func setup(world_ref: Node, r_gender: String, r_hair: String) -> void:
+func setup(world_ref: Node, r_gender: String, r_hair: String, r_team: int = 0, r_name: String = "") -> void:
 	_world = world_ref
 	gender = r_gender
 	hair_id = r_hair
+	team = r_team
+	ruler_name = r_name
 	max_hp = 360.0
 	hp = max_hp
 
@@ -44,8 +50,8 @@ func setup(world_ref: Node, r_gender: String, r_hair: String) -> void:
 		add_child(_sprite)
 	if _aura_label == null:
 		_aura_label = Label.new()
-		_aura_label.position = Vector2(-24, -28)
-		_aura_label.size = Vector2(48, 12)
+		_aura_label.position = Vector2(-45, -28)
+		_aura_label.size = Vector2(90, 12)
 		_aura_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_aura_label.add_theme_font_size_override("font_size", 7)
 		_aura_label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -61,8 +67,24 @@ func setup(world_ref: Node, r_gender: String, r_hair: String) -> void:
 func _physics_process(delta: float) -> void:
 	if hp <= 0.0:
 		return
+	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	_target_path_timer -= delta
 
 	var moving := false
+	if is_instance_valid(_attack_target) and float(_attack_target.get("hp")) <= 0.0:
+		_attack_target = null
+	if is_instance_valid(_attack_target):
+		var target_distance: float = global_position.distance_to(_attack_target.global_position)
+		if target_distance <= 24.0:
+			_path = PackedVector2Array()
+			_path_idx = 0
+			if _attack_cooldown <= 0.0 and _attack_target.has_method("take_damage"):
+				_attack_target.take_damage(18.0)
+				_attack_cooldown = 1.0
+		elif _target_path_timer <= 0.0:
+			_navigate_to(_attack_target.global_position)
+			_target_path_timer = 0.5
+
 	if _path_idx < _path.size():
 		var target := _path[_path_idx]
 		var diff := target - global_position
@@ -99,11 +121,14 @@ func _physics_process(delta: float) -> void:
 	if is_on_throne:
 		hp = minf(max_hp, hp + 4.0 * delta)
 		queue_redraw()
+	if team != 0 and _world != null and _world.fog != null:
+		visible = bool(_world.fog.is_visible_world(global_position))
 
 
 func move_to(world_pos: Vector2, is_retreat_order: bool = false) -> void:
 	if hp <= 0.0:
 		return
+	_attack_target = null
 	throne_target = null
 	_set_throne(false)
 	is_retreating = is_retreat_order
@@ -126,6 +151,26 @@ func order_sit_throne(aula: RTSBuilding) -> void:
 	_path_idx = 0
 
 
+func order_attack(target: Node2D) -> void:
+	if not is_instance_valid(target) or hp <= 0.0:
+		return
+	if _attack_target == target:
+		return
+	_attack_target = target
+	is_retreating = false
+	throne_target = null
+	_set_throne(false)
+	_target_path_timer = 0.0
+
+
+func _navigate_to(world_pos: Vector2) -> void:
+	if _world != null and _world.nav != null:
+		_path = _world.nav.get_path_world(global_position, world_pos, false)
+	else:
+		_path = PackedVector2Array([world_pos])
+	_path_idx = 0
+
+
 func take_damage(amount: float) -> void:
 	if hp <= 0.0:
 		return
@@ -137,7 +182,7 @@ func take_damage(amount: float) -> void:
 	tw.tween_property(_sprite, "modulate", Color.WHITE, 0.14)
 	queue_redraw()
 	if hp <= 0.0:
-		AudioManager.play_sfx("gameover")
+		AudioManager.play_sfx("victory" if team != 0 else "gameover")
 		king_died.emit()
 
 
@@ -183,7 +228,8 @@ func _refresh_title() -> void:
 		return
 	var prefix := "Raja" if gender == "king" else "Ratu"
 	var st := " [Singgasana]" if is_on_throne else ""
-	_aura_label.text = "%s %s%s" % [prefix, GameState.ruler_name, st]
+	var display_name := ruler_name if ruler_name != "" else GameState.ruler_name
+	_aura_label.text = "%s %s%s" % [prefix, display_name, st]
 	_aura_label.modulate = Color("#ffd166")
 
 
