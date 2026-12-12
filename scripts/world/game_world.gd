@@ -20,15 +20,15 @@ var buildings: Array[RTSBuilding] = []
 
 var selected_units: Array[Node2D] = []
 var selected_building: RTSBuilding = null
-var pending_build_type := ""
-var village_destroyed := false
-var match_ended := false
-var match_time := 0.0
-var enemies_defeated := 0
+var pending_build_type: String = ""
+var village_destroyed: bool = false
+var match_ended: bool = false
+var match_time: float = 0.0
+var enemies_defeated: int = 0
 
-var _player_spawn := Vector2.ZERO
-var _enemy_spawn := Vector2.ZERO
-var _fog_timer := 0.0
+var _player_spawn: Vector2 = Vector2.ZERO
+var _enemy_spawn: Vector2 = Vector2.ZERO
+var _fog_timer: float = 0.0
 var _hud: CanvasLayer = null
 var _ui_container: Node2D
 
@@ -38,9 +38,9 @@ func _ready() -> void:
 
 	pmap = ProceduralMap.new()
 	add_child(pmap)
-	var gen_info := pmap.generate()
-	_player_spawn = gen_info["player_spawn"]
-	_enemy_spawn = gen_info["enemy_spawn"]
+	var gen_info: Dictionary = pmap.generate()
+	_player_spawn = gen_info.get("player_spawn", Vector2.ZERO)
+	_enemy_spawn = gen_info.get("enemy_spawn", Vector2.ZERO)
 
 	nav = FlowAStarNav.new()
 	add_child(nav)
@@ -48,7 +48,7 @@ func _ready() -> void:
 
 	economy = EconomyManager.new()
 	add_child(economy)
-	economy.bonus_gold_found.connect(func(_g): hud_dirty.emit())
+	economy.bonus_gold_found.connect(func(_g: Variant) -> void: hud_dirty.emit())
 
 	vfx = VfxManager.new()
 	add_child(vfx)
@@ -73,7 +73,7 @@ func _ready() -> void:
 	enemy_cmd.setup(self)
 
 	# Pasang HUD
-	var hud_script := load("res://scripts/ui/game_hud.gd")
+	var hud_script: GDScript = load("res://scripts/ui/game_hud.gd")
 	_hud = hud_script.new()
 	add_child(_hud)
 	_hud.setup(self)
@@ -142,7 +142,7 @@ func spawn_pokemon_unit(sp_id: String, u_team: int, world_pos: Vector2) -> Pokem
 	var u := PokemonUnit.new()
 	add_child(u)
 	u.global_position = world_pos
-	var home := _player_spawn if u_team == 0 else _enemy_spawn
+	var home: Vector2 = _player_spawn if u_team == 0 else _enemy_spawn
 	u.setup(sp_id, u_team, self, home)
 	u.unit_died.connect(_on_unit_died)
 	units.append(u)
@@ -150,7 +150,7 @@ func spawn_pokemon_unit(sp_id: String, u_team: int, world_pos: Vector2) -> Pokem
 
 
 func try_summon_from_deck(sp_id: String) -> bool:
-	var sp := PokemonDB.get_species(sp_id)
+	var sp: Dictionary = PokemonDB.get_species(sp_id)
 	if sp.is_empty():
 		return false
 	var role: String = str(sp.get("role", "fighter"))
@@ -170,13 +170,13 @@ func try_summon_from_deck(sp_id: String) -> bool:
 		return false
 
 	var cost: Dictionary = sp.get("cost", {})
-	if not economy.spend(cost):
+	if not bool(economy.spend(cost)):
 		show_floating_text("Sumber daya tidak cukup!", spawn_b.global_position + Vector2(0, -28), Color("#ffd166"))
 		AudioManager.play_sfx("alert")
 		return false
 
-	var off := Vector2(randf_range(-28, 28), randf_range(24, 40))
-	var u := spawn_pokemon_unit(sp_id, 0, spawn_b.global_position + off)
+	var off := Vector2(randf_range(-28.0, 28.0), randf_range(24.0, 40.0))
+	var u: PokemonUnit = spawn_pokemon_unit(sp_id, 0, spawn_b.global_position + off)
 	vfx.spawn_vfx("evolve", u.global_position, 0.5)
 	AudioManager.play_sfx("select")
 	hud_dirty.emit()
@@ -184,8 +184,8 @@ func try_summon_from_deck(sp_id: String) -> bool:
 
 
 func try_place_building(b_type: String, world_pos: Vector2) -> bool:
-	var tile := pmap.world_to_tile(world_pos)
-	if not pmap.is_walkable_tile(tile.x, tile.y):
+	var tile: Vector2i = pmap.world_to_tile(world_pos)
+	if not bool(pmap.is_walkable_tile(tile.x, tile.y)):
 		show_floating_text("Tidak bisa membangun di air!", world_pos, Color("#ffadad"))
 		return false
 	for b in buildings:
@@ -194,12 +194,12 @@ func try_place_building(b_type: String, world_pos: Vector2) -> bool:
 			return false
 	var def: Dictionary = GameConfig.BUILDING_DEFS.get(b_type, {})
 	var cost: Dictionary = def.get("cost", {})
-	if not economy.spend(cost):
+	if not bool(economy.spend(cost)):
 		show_floating_text("Sumber daya kurang!", world_pos, Color("#ffd166"))
 		AudioManager.play_sfx("alert")
 		return false
 
-	var nb := spawn_building(b_type, 0, pmap.tile_to_world(tile), 1)
+	var nb: RTSBuilding = spawn_building(b_type, 0, pmap.tile_to_world(tile), 1)
 	vfx.spawn_vfx("smoke", nb.global_position, 0.7)
 	AudioManager.play_sfx("build")
 	pending_build_type = ""
@@ -210,7 +210,7 @@ func try_place_building(b_type: String, world_pos: Vector2) -> bool:
 func try_king_sit_throne() -> void:
 	if not is_instance_valid(king) or king.hp <= 0.0:
 		return
-	var aula := get_team_building("aula", 0)
+	var aula: RTSBuilding = get_team_building("aula", 0)
 	if aula == null:
 		show_floating_text("Bangun Aula terlebih dahulu!", king.global_position + Vector2(0, -24), Color("#ffd166"))
 		return
@@ -222,10 +222,10 @@ func try_king_sit_throne() -> void:
 func try_king_retreat() -> void:
 	if not is_instance_valid(king) or king.hp <= 0.0:
 		return
-	var safe := Vector2(48, float(GameConfig.MAP_H * GameConfig.TILE_SIZE - 48))
-	var b := get_team_base(0)
+	var safe := Vector2(48.0, float(GameConfig.MAP_H * GameConfig.TILE_SIZE - 48))
+	var b: RTSBuilding = get_team_base(0)
 	if b != null:
-		safe = b.global_position + Vector2(-28, 28)
+		safe = b.global_position + Vector2(-28.0, 28.0)
 	king.order_retreat(safe)
 	show_floating_text("Raja Mundur!", king.global_position + Vector2(0, -22), Color("#ffd166"))
 	AudioManager.play_sfx("command")
@@ -237,14 +237,15 @@ func try_king_build_emergency_camp() -> void:
 	if not village_destroyed and get_team_base(0) != null:
 		show_floating_text("Desa masih berdiri!", king.global_position + Vector2(0, -22), Color("#ffd166"))
 		return
-	var tile := pmap.world_to_tile(king.global_position)
-	if not pmap.is_walkable_tile(tile.x, tile.y):
+	var tile: Vector2i = pmap.world_to_tile(king.global_position)
+	if not bool(pmap.is_walkable_tile(tile.x, tile.y)):
 		return
-	var cost: Dictionary = GameConfig.BUILDING_DEFS["emergency_camp"]["cost"]
-	if not economy.spend(cost):
+	var camp_def: Dictionary = GameConfig.BUILDING_DEFS.get("emergency_camp", {})
+	var cost: Dictionary = camp_def.get("cost", {})
+	if not bool(economy.spend(cost)):
 		show_floating_text("Butuh 30 Kayu & 15 Batu!", king.global_position + Vector2(0, -22), Color("#ffadad"))
 		return
-	var camp := spawn_building("emergency_camp", 0, king.global_position + Vector2(0, -20), 1)
+	var camp: RTSBuilding = spawn_building("emergency_camp", 0, king.global_position + Vector2(0, -20), 1)
 	vfx.spawn_vfx("evolve", camp.global_position, 0.7)
 	AudioManager.play_sfx("build")
 	show_floating_text("Kemah Darurat Berdiri!", camp.global_position + Vector2(0, -24), Color("#06d6a0"))
@@ -275,7 +276,7 @@ func rally_all_to_king() -> void:
 	nav.build_flow_field(king.global_position)
 	for u in units:
 		if is_instance_valid(u) and u.hp > 0.0 and u.team == 0 and u.role != "worker":
-			var off := Vector2(randf_range(-28, 28), randf_range(-28, 28))
+			var off := Vector2(randf_range(-28.0, 28.0), randf_range(-28.0, 28.0))
 			u.order_move(king.global_position + off)
 	show_floating_text("Pasukan Berkumpul!", king.global_position + Vector2(0, -24), Color("#4cc9f0"))
 	AudioManager.play_sfx("battle_horn")
@@ -313,7 +314,7 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 				break
 	if tapped_enemy == null:
 		for b in buildings:
-			if is_instance_valid(b) and b.hp > 0.0 and b.team == 1 and fog.is_explored_world(b.global_position):
+			if is_instance_valid(b) and b.hp > 0.0 and b.team == 1 and bool(fog.is_explored_world(b.global_position)):
 				if b.global_position.distance_to(world_pos) <= 26.0:
 					tapped_enemy = b
 					break
@@ -321,9 +322,11 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 	if tapped_enemy != null and not selected_units.is_empty():
 		for su in selected_units:
 			if is_instance_valid(su) and su is PokemonUnit:
-				su.order_attack(tapped_enemy)
+				var pu := su as PokemonUnit
+				pu.order_attack(tapped_enemy)
 			elif is_instance_valid(su) and su is KingUnit:
-				su.move_to(tapped_enemy.global_position)
+				var ku := su as KingUnit
+				ku.move_to(tapped_enemy.global_position)
 		_spawn_tap_marker(tapped_enemy.global_position, Color("#ef476f"))
 		AudioManager.play_sfx("command")
 		return
@@ -345,16 +348,18 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 
 	# 6. Tap peta -> gerakkan unit/King yang sedang dipilih!
 	if not selected_units.is_empty():
-		var count := selected_units.size()
-		for i in count:
-			var su := selected_units[i]
+		var count: int = selected_units.size()
+		for i in range(count):
+			var su: Node2D = selected_units[i]
 			if not is_instance_valid(su):
 				continue
-			var spread := Vector2.ZERO if count == 1 else Vector2(cos(float(i) * 2.1) * 16.0, sin(float(i) * 2.1) * 16.0)
+			var spread: Vector2 = Vector2.ZERO if count == 1 else Vector2(cos(float(i) * 2.1) * 16.0, sin(float(i) * 2.1) * 16.0)
 			if su is KingUnit:
-				su.move_to(world_pos)
+				var ku := su as KingUnit
+				ku.move_to(world_pos)
 			elif su is PokemonUnit:
-				su.order_move(world_pos + spread)
+				var pu := su as PokemonUnit
+				pu.order_move(world_pos + spread)
 		_spawn_tap_marker(world_pos, Color("#4cc9f0"))
 		AudioManager.play_sfx("command")
 
@@ -384,7 +389,7 @@ func _update_fog_now() -> void:
 	# Sembunyikan bangunan musuh yang belum pernah dieksplorasi
 	for b in buildings:
 		if is_instance_valid(b) and b.team == 1:
-			b.visible = fog.is_explored_world(b.global_position)
+			b.visible = bool(fog.is_explored_world(b.global_position))
 
 
 func get_units_for_team(u_team: int) -> Array:
@@ -423,7 +428,7 @@ func has_building(b_type: String, b_team: int) -> bool:
 
 
 func get_highest_building_level(b_type: String) -> int:
-	var mx := 1
+	var mx: int = 1
 	for b in buildings:
 		if is_instance_valid(b) and b.hp > 0.0 and b.team == 0 and b.building_type == b_type:
 			mx = maxi(mx, b.level)
@@ -449,7 +454,7 @@ func show_floating_text(msg: String, world_pos: Vector2, col: Color = Color.WHIT
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	lbl.add_theme_constant_override("outline_size", 2)
 	_ui_container.add_child(lbl)
-	var tw := create_tween()
+	var tw: Tween = create_tween()
 	tw.tween_property(lbl, "position:y", lbl.position.y - 16.0, 1.1)
 	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 1.1)
 	tw.tween_callback(lbl.queue_free)
@@ -464,13 +469,13 @@ func _spawn_tap_marker(pos: Vector2, col: Color) -> void:
 	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	for a in range(0, 360, 15):
-		var rad := deg_to_rad(float(a))
-		var px := clampi(int(6.0 + cos(rad) * 4.5), 0, 11)
-		var py := clampi(int(6.0 + sin(rad) * 4.5), 0, 11)
+		var rad: float = deg_to_rad(float(a))
+		var px: int = clampi(int(6.0 + cos(rad) * 4.5), 0, 11)
+		var py: int = clampi(int(6.0 + sin(rad) * 4.5), 0, 11)
 		img.set_pixel(px, py, col)
 	sp.texture = ImageTexture.create_from_image(img)
 	ring.add_child(sp)
-	var tw := create_tween()
+	var tw: Tween = create_tween()
 	tw.tween_property(sp, "scale", Vector2(1.8, 1.8), 0.30)
 	tw.parallel().tween_property(sp, "modulate:a", 0.0, 0.30)
 	tw.tween_callback(ring.queue_free)
