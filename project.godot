@@ -1,6 +1,6 @@
 ; Engine configuration file.
 ; It's best edited using the editor UI and not directly,
-; since the parameters that go here are not all obvious.
+; but the parameters that go here are documented here.
 ;
 ; Format:
 ;   [section] ; section goes between []
@@ -11,46 +11,23 @@ config_version=5
 [application]
 
 config/name="PokemonRTS"
-config/description="PokemonRTS - Fan Game Real-Time Strategy Pixel Art 2D gaya GBA untuk Android"
 run/main_scene="res://scenes/MainMenu.tscn"
-config/features=PackedStringArray("4.3", "GL Compatibility")
+config/features=PackedStringArray("4.3", "Forward Mobile")
 config/icon="res://icon.svg"
-
-[autoload]
-
-BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"
-BeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"
-GameConfig="*res://scripts/core/game_config.gd"
-PokemonDB="*res://scripts/data/pokemon_db.gd"
-AudioManager="*res://scripts/audio/audio_manager.gd"
-GameState="*res://scripts/core/game_state.gd"
-
-[beehave]
-
-debugger/start_detached=false
 
 [display]
 
 window/size/viewport_width=480
 window/size/viewport_height=270
-window/size/window_width_override=1280
-window/size/window_height_override=720
-window/stretch/mode="viewport"
+window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=0
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/beehave/plugin.cfg")
+window/handheld/orientation=1
 
 [input_devices]
 
-pointing/emulate_touch_from_mouse=false
+pointing/emulate_touch_from_mouse=true
 pointing/emulate_mouse_from_touch=false
 
-[rendering]
+[editor_plugins]
 
-textures/canvas_textures/default_texture_filter=0
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.08, 0.11, 0.14, 1)
+enabled=PackedStringArray()
