@@ -24,8 +24,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
+          CMDLINE_BIN="$SDK_DIR/cmdline-tools/latest/bin"
+          if [ ! -d "$CMDLINE_BIN" ]; then
+            CMDLINE_BIN="$(dirname "$(find "$SDK_DIR/cmdline-tools" -name sdkmanager | head -n 1)")"
+          fi
+          yes | "$CMDLINE_BIN/sdkmanager" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+          "$CMDLINE_BIN/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Install Godot 4 & Export Templates
         run: |
@@ -40,15 +49,24 @@ jobs:
           mv templates/* "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR}/"
           rm -rf templates "Godot_v${GODOT_VERSION}_linux.x86_64.zip" "Godot_v${GODOT_VERSION}_export_templates.tpz"
 
-      - name: Configure Debug Keystore
+      - name: Configure Debug Keystore & Godot Android Settings
         run: |
-          mkdir -p "$HOME/.android"
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
             keytool -genkey -v -keystore "$HOME/.android/debug.keystore" \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
 
       - name: Import Project Assets (Headless)
         run: |
