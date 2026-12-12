@@ -16,19 +16,20 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java (JDK 17)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
       - name: Configure Android SDK
         run: |
+          set -e
           SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
           CMDLINE_BIN="$SDK_DIR/cmdline-tools/latest/bin"
           if [ ! -d "$CMDLINE_BIN" ]; then
             CMDLINE_BIN="$(dirname "$(find "$SDK_DIR/cmdline-tools" -name sdkmanager | head -n 1)")"
@@ -38,19 +39,26 @@ jobs:
 
       - name: Install Godot 4 & Export Templates
         run: |
+          set -e
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
           unzip -q "Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           sudo chmod +x /usr/local/bin/godot
 
-          mkdir -p "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR}"
+          DEST_TPL="$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR}"
+          mkdir -p "$DEST_TPL"
           unzip -q "Godot_v${GODOT_VERSION}_export_templates.tpz"
-          mv templates/* "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR}/"
-          rm -rf templates "Godot_v${GODOT_VERSION}_linux.x86_64.zip" "Godot_v${GODOT_VERSION}_export_templates.tpz"
+          if [ -d "templates" ]; then
+            mv templates/* "$DEST_TPL/"
+            rm -rf templates
+          fi
+          ls -la "$DEST_TPL"
+          rm -f "Godot_v${GODOT_VERSION}_linux.x86_64.zip" "Godot_v${GODOT_VERSION}_export_templates.tpz"
 
       - name: Configure Debug Keystore & Godot Android Settings
         run: |
+          set -e
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
             keytool -genkey -v -keystore "$HOME/.android/debug.keystore" \
@@ -76,8 +84,10 @@ jobs:
 
       - name: Export Android Debug APK
         run: |
+          set -e
           mkdir -p build/android
           godot --headless --verbose --export-debug "Android" build/android/PokemonRTS-debug.apk
+          ls -lh build/android/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
