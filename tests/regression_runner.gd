@@ -120,5 +120,5 @@ func _ready() -> void:
 			push_error(failure)
 		get_tree().quit(1)
 	else:
-		print("Regression checks passed: map selection, ten rivals, nearby rulers, elimination.")
+		print("Regression checks passed: map sizes, rival AI/combat, camera bounds, HUD layout, and minimap input.")
 		get_tree().quit()

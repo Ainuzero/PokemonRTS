@@ -15,11 +15,12 @@ Sprite jalan dan potret tersedia untuk 50 spesies Pokémon. Medan, bangunan, efe
 Lihat [CREDITS.md](CREDITS.md) untuk atribusi, lisensi, dan disclaimer fan game.
 
 ## Build APK Android
-Workflow GitHub Actions di `.github/workflows/build_apk.yml` membangun debug APK pada push ke `main`/`master`, tag `v*`, atau pemicu manual. Unduh `PokemonRTS-debug.apk` dari artifact `PokemonRTS-Android-APK`.
+Workflow GitHub Actions di `.github/workflows/build_apk.yml` membangun debug APK pada pull request ke `main`/`master`, push ke `main`/`master`, tag `v*`, atau pemicu manual. Unduh `PokemonRTS-debug.apk` dari artifact `PokemonRTS-Android-APK`. Saat menjalankan workflow manual, pilih branch yang ingin diuji; branch default `main` hanya membangun kode yang sudah ada di `main`.
 
 Untuk build lokal, gunakan Godot **4.3-stable**, export templates Android versi yang sama, JDK 17, dan Android SDK. Preset export bernama `Android`.
 
 ## Kontrol
 - Tap unit/King untuk memilih, lalu tap tujuan untuk bergerak; tap musuh untuk menyerang.
-- Geser satu jari untuk menggeser kamera; pinch untuk zoom.
-- Gunakan minimap untuk berpindah area, dock Deck untuk melatih unit, dan dock Bangun untuk membangun.
+- Geser area peta dengan satu jari; gunakan pinch atau tombol +/- di bar atas untuk zoom.
+- Tap atau geser minimap untuk berpindah area.
+- Pilih Deck, Bangun, atau Raja dari tab horizontal di dock bawah; geser deretan kartu untuk melihat opsi lainnya.

@@ -387,31 +387,31 @@ func _update_minimap() -> void:
 		for x in range(mw):
 			var st: int = int(_world.fog.states[y * mw + x])
 			if st == FogOfWar.STATE_UNSEEN:
-				_minimap_img.set_pixel(x, y, Color("#0a0e14"))
+				_minimap_img.set_pixel(x, y, Color("#173455"))
 			else:
 				var t: int = int(_world.pmap.tiles[y * mw + x])
-				var col: Color = Color("#2a6f97") if t == ProceduralMap.TILE_WATER else Color("#4f9a3e")
+				var col: Color = Color("#55bde8") if t == ProceduralMap.TILE_WATER else Color("#8ecf69")
 				if st == FogOfWar.STATE_EXPLORED:
-					col = col.darkened(0.45)
+					col = col.darkened(0.35)
 				_minimap_img.set_pixel(x, y, col)
 
 	for b in _world.buildings:
 		if is_instance_valid(b) and b.hp > 0.0 and (b.team == 0 or b.visible):
 			var tile: Vector2i = _world.pmap.world_to_tile(b.global_position)
-			var col: Color = Color("#4cc9f0") if b.team == 0 else Color("#ef476f")
+			var col: Color = Color("#2a75bb") if b.team == 0 else Color("#ee1515")
 			_minimap_img.set_pixel(tile.x, tile.y, col)
 	for u in _world.units:
 		if is_instance_valid(u) and u.hp > 0.0 and (u.team == 0 or u.visible):
 			var tile: Vector2i = _world.pmap.world_to_tile(u.global_position)
-			var col: Color = Color("#a8dadc") if u.team == 0 else Color("#ff758f")
+			var col: Color = Color("#ffcc00") if u.team == 0 else Color("#ee1515")
 			_minimap_img.set_pixel(tile.x, tile.y, col)
 	if is_instance_valid(_world.king) and _world.king.hp > 0.0:
 		var kt: Vector2i = _world.pmap.world_to_tile(_world.king.global_position)
-		_minimap_img.set_pixel(kt.x, kt.y, Color("#ffd166"))
+		_minimap_img.set_pixel(kt.x, kt.y, Color("#ffcc00"))
 	for rival_king in _world.enemy_kings:
 		if is_instance_valid(rival_king) and rival_king.hp > 0.0 and rival_king.visible:
 			var enemy_tile: Vector2i = _world.pmap.world_to_tile(rival_king.global_position)
-			_minimap_img.set_pixel(enemy_tile.x, enemy_tile.y, Color("#ff758f"))
+			_minimap_img.set_pixel(enemy_tile.x, enemy_tile.y, Color("#ee1515"))
 	_minimap_tex.update(_minimap_img)
 
 
@@ -566,7 +566,7 @@ func _toggle_pause() -> void:
 func _on_match_finished(won: bool, reason: String) -> void:
 	_end_overlay.visible = true
 	_end_title.text = "KEMENANGAN!" if won else "GAME OVER"
-	_end_title.add_theme_color_override("font_color", Color("#06d6a0") if won else Color("#ef476f"))
+	_end_title.add_theme_color_override("font_color", Color("#397a3a") if won else Color("#ee1515"))
 	var st: Dictionary = GameState.last_match_stats
 	_end_body.text = "%s\nDurasi: %d detik | Pasukan lawan: %d | Unit dikalahkan: %d" % [
 		reason, int(st.get("duration_sec", 0)), int(st.get("enemy_units_spawned", 0)), int(st.get("enemies_defeated", 0))
