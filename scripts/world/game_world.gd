@@ -26,6 +26,7 @@ var village_destroyed: bool = false
 var match_ended: bool = false
 var match_time: float = 0.0
 var enemies_defeated: int = 0
+var map_seed: int = 0
 
 var _player_spawn: Vector2 = Vector2.ZERO
 var _enemy_spawns: Array[Vector2] = []
@@ -40,7 +41,7 @@ func _ready() -> void:
 	pmap = ProceduralMap.new()
 	pmap.configure(GameState.map_size)
 	add_child(pmap)
-	var gen_info: Dictionary = pmap.generate()
+	var gen_info: Dictionary = pmap.generate(map_seed)
 
 	var map_px_h: float = float(pmap.height * pmap.tile_size)
 	var fallback_player := Vector2(float(GameConfig.TILE_SIZE * 10), map_px_h * 0.5)

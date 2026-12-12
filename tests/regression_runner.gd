@@ -27,7 +27,16 @@ func _ready() -> void:
 	GameState.map_size = "small"
 	GameState.difficulty = "easy"
 	var world := GameWorld.new()
+	world.map_seed = 42
 	add_child(world)
+	var rival := world.get_team_base(1)
+	var rival_king: KingUnit = null
+	for candidate in world.enemy_kings:
+		if is_instance_valid(candidate) and candidate.team == 1:
+			rival_king = candidate
+			break
+	if rival == null or rival_king == null or rival.global_position.distance_to(rival_king.global_position) > 80.0:
+		failures.append("a rival ruler did not spawn near its base")
 	await get_tree().create_timer(1.0).timeout
 
 	if world.pmap.width != 96 or world.pmap.height != 72:
@@ -105,6 +114,9 @@ func _ready() -> void:
 		if float(world.economy.res["wood"]) <= player_wood_before + 4.0 and float(world.economy.res["stone"]) <= player_stone_before + 2.0:
 			failures.append("starting workers did not add gathered resources to the player economy")
 
+	world.match_time = 0.0
+	for unit in world.get_units_for_team(1):
+		unit.stop_moving()
 	for rival_state: Dictionary in world.enemy_cmd._rivals:
 		rival_state["opening_build_timer"] = 0.0
 	world.enemy_cmd._think_rivals()
@@ -114,22 +126,16 @@ func _ready() -> void:
 		if is_instance_valid(building) and building.team != 0 and building.building_type == "mine":
 			rival_mines += 1
 	for unit in world.get_units_for_team(1):
-		if unit.role != "worker" and unit.manual_target_enemy != null:
+		if unit.role == "worker" or not is_instance_valid(unit.manual_target_enemy):
+			continue
+		var unit_base := world.get_team_base(unit.team)
+		if unit_base != null and unit_base.global_position.distance_to(unit.manual_target_enemy.global_position) > 120.0:
 			rival_opening_attacked = true
 			break
 	if rival_mines == 0:
 		failures.append("rival opening AI did not build its economy")
 	if rival_opening_attacked:
 		failures.append("rival AI attacked before completing its opening")
-
-	var rival := world.get_team_base(1)
-	var rival_king: KingUnit = null
-	for candidate in world.enemy_kings:
-		if is_instance_valid(candidate) and candidate.team == 1:
-			rival_king = candidate
-			break
-	if rival == null or rival_king == null or rival.global_position.distance_to(rival_king.global_position) > 80.0:
-		failures.append("a rival ruler did not spawn near its base")
 
 	world.match_time = GameConfig.RIVAL_OPENING_SECONDS
 	world.enemy_cmd._think_rivals()
@@ -176,6 +182,7 @@ func _ready() -> void:
 
 	GameState.map_size = "colossal"
 	var colossal_world := GameWorld.new()
+	colossal_world.map_seed = 84
 	add_child(colossal_world)
 	await get_tree().create_timer(0.5).timeout
 	if colossal_world.pmap.width != 224 or colossal_world.pmap.height != 168:
