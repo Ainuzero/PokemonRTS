@@ -5,9 +5,9 @@ class_name EnemyCommander
 
 var _world: Node = null
 var _bt: BeehaveTree
-var _wave_timer := 0.0
-var _wave_interval := 32.0
-var wave_count := 0
+var _wave_timer: float = 0.0
+var _wave_interval: float = 32.0
+var wave_count: int = 0
 
 const WAVE_POOLS := [
 	["caterpie", "pidgey", "bulbasaur"],
@@ -51,24 +51,24 @@ func _process(delta: float) -> void:
 func launch_wave() -> void:
 	if _world == null:
 		return
-	var enemy_base := _world.get_team_base(1)
-	if enemy_base == null or enemy_base.hp <= 0.0:
+	var enemy_base: Variant = _world.get_team_base(1)
+	if enemy_base == null or not is_instance_valid(enemy_base) or float(enemy_base.hp) <= 0.0:
 		return
 
 	wave_count += 1
 	_wave_timer = maxf(16.0, _wave_interval - float(wave_count) * 0.8)
 
-	var tier := mini(WAVE_POOLS.size() - 1, (wave_count - 1) / 2)
+	var tier: int = mini(WAVE_POOLS.size() - 1, (wave_count - 1) / 2)
 	var pool: Array = WAVE_POOLS[tier]
-	var count := mini(6, 2 + wave_count / 2)
+	var count: int = mini(6, 2 + wave_count / 2)
 	if GameState.difficulty == "easy":
 		count = maxi(1, count - 1)
 	elif GameState.difficulty == "hard":
 		count += 1
 
-	for i in count:
-		var sp_id: String = pool[i % pool.size()]
-		var off := Vector2(randf_range(-34, 34), randf_range(-34, 34))
+	for i in range(count):
+		var sp_id: String = str(pool[i % pool.size()])
+		var off := Vector2(randf_range(-34.0, 34.0), randf_range(-34.0, 34.0))
 		_world.spawn_pokemon_unit(sp_id, 1, enemy_base.global_position + off)
 
 	_world.notify_wave(wave_count)
