@@ -62,7 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	elif event is InputEventMouseButton:
 		# Abaikan mouse emulasi dari sentuhan layar agar tidak double-tap di Android
-		if event.device == InputEvent.DEVICE_ID_TOUCH_MOUSE:
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
 			return
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -85,7 +85,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			world_tapped.emit(_screen_to_world(mb.position))
 
 	elif event is InputEventMouseMotion and _mouse_dragging:
-		if event.device == InputEvent.DEVICE_ID_TOUCH_MOUSE:
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
 			return
 		var mm := event as InputEventMouseMotion
 		if mm.position.distance_to(_tap_start_pos) > 7.0:
@@ -97,6 +97,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func focus_on(world_pos: Vector2) -> void:
 	position = world_pos
+	_clamp_pos()
+
+
+func configure_bounds(map_width: int, map_height: int, map_tile_size: int) -> void:
+	world_bounds = Rect2(0.0, 0.0, float(map_width * map_tile_size), float(map_height * map_tile_size))
 	_clamp_pos()
 
 

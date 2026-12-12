@@ -57,7 +57,7 @@ func _build_ui() -> void:
 	# === TOP BAR ===
 	var top_panel := PanelContainer.new()
 	top_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_panel.offset_bottom = 22
+	top_panel.offset_bottom = 30
 	UIThemeHelper.style_panel(top_panel, Color(0.08, 0.11, 0.16, 0.90), Color("#457b9d"))
 	root.add_child(top_panel)
 
@@ -79,8 +79,8 @@ func _build_ui() -> void:
 
 	var pause_btn := Button.new()
 	pause_btn.text = "||"
-	pause_btn.custom_minimum_size = Vector2(20, 14)
-	UIThemeHelper.style_button(pause_btn, Color("#1d3557"), Color("#a8dadc"), 7)
+	pause_btn.custom_minimum_size = Vector2(30, 24)
+	UIThemeHelper.style_button(pause_btn, Color("#1d3557"), Color("#a8dadc"), 9)
 	pause_btn.pressed.connect(_toggle_pause)
 	top_hb.add_child(pause_btn)
 
@@ -88,13 +88,13 @@ func _build_ui() -> void:
 	var mm_panel := PanelContainer.new()
 	mm_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	mm_panel.offset_left = 4
-	mm_panel.offset_top = -86
+	mm_panel.offset_top = -108
 	mm_panel.offset_right = 66
-	mm_panel.offset_bottom = -42
+	mm_panel.offset_bottom = -46
 	UIThemeHelper.style_panel(mm_panel, Color(0.06, 0.08, 0.12, 0.92), Color("#457b9d"))
 	root.add_child(mm_panel)
 
-	_minimap_img = Image.create(GameConfig.MAP_W, GameConfig.MAP_H, false, Image.FORMAT_RGB8)
+	_minimap_img = Image.create(_world.pmap.width, _world.pmap.height, false, Image.FORMAT_RGB8)
 	_minimap_tex = ImageTexture.create_from_image(_minimap_img)
 	_minimap_rect = TextureRect.new()
 	_minimap_rect.texture = _minimap_tex
@@ -106,10 +106,10 @@ func _build_ui() -> void:
 	# === CONTEXT SELECTION PANEL (Bottom-Right above dock) ===
 	_sel_panel = PanelContainer.new()
 	_sel_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_sel_panel.offset_left = -168
-	_sel_panel.offset_top = -78
+	_sel_panel.offset_left = -190
+	_sel_panel.offset_top = -104
 	_sel_panel.offset_right = -4
-	_sel_panel.offset_bottom = -42
+	_sel_panel.offset_bottom = -46
 	_sel_panel.visible = false
 	UIThemeHelper.style_panel(_sel_panel, Color(0.09, 0.12, 0.18, 0.94), Color("#ffd166"))
 	root.add_child(_sel_panel)
@@ -120,13 +120,13 @@ func _build_ui() -> void:
 
 	_sel_label = Label.new()
 	_sel_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sel_label.add_theme_font_size_override("font_size", 7)
+	_sel_label.add_theme_font_size_override("font_size", 8)
 	_sel_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sel_vb.add_child(_sel_label)
 
 	_sel_action_btn = Button.new()
-	_sel_action_btn.custom_minimum_size = Vector2(56, 22)
-	UIThemeHelper.style_button(_sel_action_btn, Color("#2a9d8f"), Color("#e9c46a"), 7)
+	_sel_action_btn.custom_minimum_size = Vector2(64, 30)
+	UIThemeHelper.style_button(_sel_action_btn, Color("#2a9d8f"), Color("#e9c46a"), 8)
 	_sel_action_btn.pressed.connect(_on_sel_action_pressed)
 	sel_vb.add_child(_sel_action_btn)
 
@@ -149,7 +149,7 @@ func _build_ui() -> void:
 	# === BOTTOM ACTION DOCK ===
 	var dock := PanelContainer.new()
 	dock.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	dock.offset_top = -40
+	dock.offset_top = -58
 	UIThemeHelper.style_panel(dock, Color(0.08, 0.10, 0.15, 0.94), Color("#e9c46a"))
 	root.add_child(dock)
 
@@ -170,8 +170,8 @@ func _build_ui() -> void:
 		var tab_id: String = str(t_info["id"])
 		var tb := Button.new()
 		tb.text = str(t_info["txt"])
-		tb.custom_minimum_size = Vector2(40, 10)
-		UIThemeHelper.style_button(tb, Color("#1d3557"), Color("#4cc9f0"), 6)
+		tb.custom_minimum_size = Vector2(48, 16)
+		UIThemeHelper.style_button(tb, Color("#1d3557"), Color("#4cc9f0"), 8)
 		tb.pressed.connect(_switch_tab.bind(tab_id))
 		tabs_vb.add_child(tb)
 
@@ -190,7 +190,7 @@ func _build_ui() -> void:
 
 func _make_res_label(col: Color) -> Label:
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", 7)
+	l.add_theme_font_size_override("font_size", 8)
 	l.add_theme_color_override("font_color", col)
 	return l
 
@@ -213,7 +213,7 @@ func _rebuild_dock() -> void:
 			if sp.is_empty():
 				continue
 			var b := Button.new()
-			b.custom_minimum_size = Vector2(52, 28)
+			b.custom_minimum_size = Vector2(72, 42)
 			var cost: Dictionary = sp.get("cost", {})
 			var sp_name: String = str(sp.get("name", sp_id))
 			b.text = "%s\nW%d G%d F%d" % [sp_name.substr(0, 6), int(cost.get("wood", 0)), int(cost.get("gold", 0)), int(cost.get("food", 0))]
@@ -221,7 +221,7 @@ func _rebuild_dock() -> void:
 			b.expand_icon = true
 			var role_str: String = str(sp.get("role", "fighter"))
 			var role_col: Color = GameConfig.ROLE_COLORS.get(role_str, Color("#457b9d"))
-			UIThemeHelper.style_button(b, role_col.darkened(0.55), role_col, 6)
+			UIThemeHelper.style_button(b, role_col.darkened(0.55), role_col, 8)
 			b.pressed.connect(func() -> void: _world.try_summon_from_deck(sp_id))
 			_dock_content.add_child(b)
 
@@ -231,9 +231,9 @@ func _rebuild_dock() -> void:
 			var def: Dictionary = GameConfig.BUILDING_DEFS.get(b_type, {})
 			var cost: Dictionary = def.get("cost", {})
 			var b := Button.new()
-			b.custom_minimum_size = Vector2(56, 28)
+			b.custom_minimum_size = Vector2(76, 42)
 			b.text = "%s\nW%d S%d G%d" % [str(def.get("short", b_type)), int(cost.get("wood", 0)), int(cost.get("stone", 0)), int(cost.get("gold", 0))]
-			UIThemeHelper.style_button(b, Color("#264653"), Color("#e9c46a"), 6)
+			UIThemeHelper.style_button(b, Color("#264653"), Color("#e9c46a"), 8)
 			b.pressed.connect(func() -> void:
 				_world.pending_build_type = b_type
 				AudioManager.play_sfx("tap")
@@ -252,11 +252,11 @@ func _rebuild_dock() -> void:
 		]
 		for a: Dictionary in acts:
 			var b := Button.new()
-			b.custom_minimum_size = Vector2(58, 28)
+			b.custom_minimum_size = Vector2(72, 42)
 			b.text = str(a["txt"])
 			var btn_col: Color = a["col"]
 			var cb: Callable = a["fn"]
-			UIThemeHelper.style_button(b, Color("#1d3557"), btn_col, 6)
+			UIThemeHelper.style_button(b, Color("#1d3557"), btn_col, 8)
 			b.pressed.connect(cb)
 			_dock_content.add_child(b)
 
@@ -284,8 +284,8 @@ func refresh_hud() -> void:
 		_lbl_status.text = "Kerja %d%%" % work_pct
 		_lbl_status.add_theme_color_override("font_color", Color("#4cc9f0"))
 
-	var wnum: int = _world.enemy_cmd.wave_count if _world.enemy_cmd != null else 0
-	_lbl_wave.text = "Wv:%d" % wnum
+	var rival_count: int = _world.enemy_cmd.get_remaining_rival_count() if _world.enemy_cmd != null else GameConfig.MAX_RIVALS
+	_lbl_wave.text = "Lawan:%d" % rival_count
 	_build_cancel_btn.visible = (_world.pending_build_type != "")
 
 	# Update Context Panel
@@ -363,6 +363,10 @@ func _update_minimap() -> void:
 	if is_instance_valid(_world.king) and _world.king.hp > 0.0:
 		var kt: Vector2i = _world.pmap.world_to_tile(_world.king.global_position)
 		_minimap_img.set_pixel(kt.x, kt.y, Color("#ffd166"))
+	for rival_king in _world.enemy_kings:
+		if is_instance_valid(rival_king) and rival_king.hp > 0.0 and rival_king.visible:
+			var enemy_tile: Vector2i = _world.pmap.world_to_tile(rival_king.global_position)
+			_minimap_img.set_pixel(enemy_tile.x, enemy_tile.y, Color("#ff758f"))
 	_minimap_tex.update(_minimap_img)
 
 
@@ -382,8 +386,8 @@ func _on_minimap_input(event: InputEvent) -> void:
 	if pressed and _minimap_rect.size.x > 0 and _minimap_rect.size.y > 0:
 		var uv := Vector2(pos.x / _minimap_rect.size.x, pos.y / _minimap_rect.size.y)
 		var world_pos := Vector2(
-			clampf(uv.x, 0.0, 1.0) * float(GameConfig.MAP_W * GameConfig.TILE_SIZE),
-			clampf(uv.y, 0.0, 1.0) * float(GameConfig.MAP_H * GameConfig.TILE_SIZE)
+				clampf(uv.x, 0.0, 1.0) * float(_world.pmap.width * _world.pmap.tile_size),
+				clampf(uv.y, 0.0, 1.0) * float(_world.pmap.height * _world.pmap.tile_size)
 		)
 		_world.camera.focus_on(world_pos)
 
@@ -502,6 +506,6 @@ func _on_match_finished(won: bool, reason: String) -> void:
 	_end_title.text = "KEMENANGAN!" if won else "GAME OVER"
 	_end_title.add_theme_color_override("font_color", Color("#06d6a0") if won else Color("#ef476f"))
 	var st: Dictionary = GameState.last_match_stats
-	_end_body.text = "%s\nDurasi: %d detik | Gelombang: %d | Musuh Kalah: %d" % [
-		reason, int(st.get("duration_sec", 0)), int(st.get("waves_survived", 0)), int(st.get("enemies_defeated", 0))
+	_end_body.text = "%s\nDurasi: %d detik | Pasukan lawan: %d | Unit dikalahkan: %d" % [
+		reason, int(st.get("duration_sec", 0)), int(st.get("enemy_units_spawned", 0)), int(st.get("enemies_defeated", 0))
 	]

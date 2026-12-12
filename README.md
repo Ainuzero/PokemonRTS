@@ -1,24 +1,25 @@
-# PokemonRTS (Godot Engine 4 — Android 480x270 GBA Pixel Art RTS)
+# PokemonRTS
 
-Fan-game Real-Time Strategy (RTS) 2D Pixel Art bergaya GBA untuk Android menggunakan **Godot Engine 4** (`gl_compatibility`, resolusi dasar `480x270`, kontrol sentuh `tap-to-move`, `drag pan`, `pinch zoom`, target **60 FPS**).
+Game fan-made RTS 2D bertema Pokémon untuk Android, dibuat dengan **Godot 4.3**. Game memakai kontrol sentuh, gaya pixel art, AI lokal, dan renderer `gl_compatibility`.
 
-## Fitur Utama
-1. **King Cowok & Queen Cewek**: Pilih gender & 4 gaya rambut di awal permainan (mendukung layer Sunnyside World di `assets/sunnyside/` dengan fallback prosedural GBA). King bisa berjalan tap-to-move, duduk di singgasana **Aula (+15% kerja)**, mundur cepat saat desa diserang, atau membangun **Kemah Darurat** saat desa hancur. King gugur = **Game Over**.
-2. **Deck 10 Kartu & 50 Spesies Pokémon**: Susun deck **1 Worker/Scout utama + 9 Fighter/Tank/Healer/Stealth** dari 50 spesies (`#0001 Bulbasaur` s/d `#0221 Piloswine`), lengkap dengan sprite & potret PMD SpriteCollab (`Walk-Anim.png` & `Normal.png`), `food_upkeep`, efektivitas tipe, EXP, dan **Evolusi**.
-3. **Ekonomi, Bangunan Lv 1–5 & Fog of War**: Kayu, Batu (+peluang bonus Emas), Emas, Food; bangunan **Base, Aula, Gym, Health Center, Farm, Mine, Lumberjack**; peta prosedural `FastNoiseLite`; Fog of War `ImageTexture` 3-status (unit **Flying/Dragon** mendapat bonus jarak pandang scout); serta penalti desa hancur (**-50% kapasitas simpan & -30% kecepatan kerja selama 180 detik**).
-4. **AI Beehave & Navigasi Ringan**: Behavior Tree **Beehave** (`addons/beehave`) untuk unit & komandan AI lawan, digabung navigasi `AStarGrid2D` + **Flow Field**.
-5. **Audio Chiptune Synthesizer**: SFX `.wav`/`.mp3` & BGM dengan fallback **GBA Chiptune Synthesizer** bawaan Godot.
+## Konsep pertandingan
+- Pilih King/Queen, kesulitan AI (Mudah/Normal/Sulit), dan ukuran peta sebelum mulai.
+- Setiap match berisi pemain melawan **10 rival**. Tiap rival memiliki satu Base, Gym, dan King/Queen; markas ditempatkan acak di peta.
+- Ukuran peta: **Kecil 96x72**, **Besar 128x96**, atau **Masif 160x120** tile.
+- AI memakai behavior tree Beehave dan pathfinding AStarGrid2D lokal. Tidak memerlukan koneksi internet atau layanan AI eksternal.
+- Bangun ekonomi, latih Pokémon dari deck, kendalikan King/Queen, lalu kalahkan rival dengan menghancurkan markas atau mengalahkan pemimpinnya.
+
+## Aset
+Sprite jalan dan potret tersedia untuk 50 spesies Pokémon. Medan, bangunan, efek visual, dan SFX menggunakan aset yang sudah ada di `assets/`. Musik memakai synthesizer chiptune internal. Aset Sunnyside World bersifat opsional karena ketentuan distribusinya; tanpa file tersebut karakter memakai sprite prosedural.
+
+Lihat [CREDITS.md](CREDITS.md) untuk atribusi, lisensi, dan disclaimer fan game.
 
 ## Build APK Android
-### Opsi 1: Cloud Build Otomatis via GitHub Actions
-1. Push repositori ini ke GitHub.
-2. Buka tab **Actions** -> jalankan workflow **Build Android APK (Godot 4)** (atau otomatis berjalan setiap `push` ke `main`).
-3. Unduh hasil `PokemonRTS-Android-APK` (`PokemonRTS-debug.apk`) di bagian Artifacts.
+Workflow GitHub Actions di `.github/workflows/build_apk.yml` membangun debug APK pada push ke `main`/`master`, tag `v*`, atau pemicu manual. Unduh `PokemonRTS-debug.apk` dari artifact `PokemonRTS-Android-APK`.
 
-### Opsi 2: Build Lokal di Android via GABE (Godot Android Build Environment)
-1. Instal **Godot Editor Android** dan companion app **GABE** (`godotengine/android-editor-buildenv-app`).
-2. Buka proyek `PokemonRTS/` di Godot Editor Android.
-3. Aktifkan *Use Gradle Build* di `Project > Export > Android` bila ingin custom build via GABE, lalu ekspor APK langsung di perangkat.
+Untuk build lokal, gunakan Godot **4.3-stable**, export templates Android versi yang sama, JDK 17, dan Android SDK. Preset export bernama `Android`.
 
-## Menambahkan Aset Sunnyside World (Opsional)
-Unduh gratis **Sunnyside World** dari `https://danieldiggle.itch.io/sunnyside`, lalu letakkan file spritesheet (`base_idle_strip9.png`, `classic_idle_strip9.png`, dll.) ke `assets/sunnyside/`. Tanpa file tersebut, game tetap berjalan penuh menggunakan sprite prosedural GBA bawaan.
+## Kontrol
+- Tap unit/King untuk memilih, lalu tap tujuan untuk bergerak; tap musuh untuk menyerang.
+- Geser satu jari untuk menggeser kamera; pinch untuk zoom.
+- Gunakan minimap untuk berpindah area, dock Deck untuk melatih unit, dan dock Bangun untuk membangun.

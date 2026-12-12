@@ -17,12 +17,18 @@ var _tex: ImageTexture
 var _sprite: Sprite2D
 
 
+func configure(map_width: int, map_height: int, map_tile_size: int) -> void:
+	map_w = map_width
+	map_h = map_height
+	tile_size = map_tile_size
+
+
 func _ready() -> void:
 	states.resize(map_w * map_h)
 	states.fill(STATE_UNSEEN)
 
 	_img = Image.create(map_w, map_h, false, Image.FORMAT_RGBA8)
-	_img.fill(Color(0.04, 0.06, 0.09, 0.90))
+	_img.fill(Color(0.04, 0.06, 0.09, 0.74))
 	_tex = ImageTexture.create_from_image(_img)
 
 	_sprite = Sprite2D.new()
@@ -30,7 +36,7 @@ func _ready() -> void:
 	_sprite.centered = false
 	_sprite.scale = Vector2(float(tile_size), float(tile_size))
 	_sprite.z_index = 45
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_sprite)
 
 
@@ -66,9 +72,9 @@ func update_vision(revealers: Array) -> void:
 			if st == STATE_VISIBLE:
 				_img.set_pixel(x, y, Color(0, 0, 0, 0.0))
 			elif st == STATE_EXPLORED:
-				_img.set_pixel(x, y, Color(0.06, 0.08, 0.12, 0.50))
+				_img.set_pixel(x, y, Color(0.06, 0.08, 0.12, 0.32))
 			else:
-				_img.set_pixel(x, y, Color(0.03, 0.05, 0.08, 0.92))
+				_img.set_pixel(x, y, Color(0.03, 0.05, 0.08, 0.74))
 	_tex.update(_img)
 
 

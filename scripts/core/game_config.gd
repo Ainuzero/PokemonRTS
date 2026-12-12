@@ -5,6 +5,18 @@ extends Node
 const TILE_SIZE := 16
 const MAP_W := 72
 const MAP_H := 52
+const MAP_SIZES := {
+	"small": Vector2i(96, 72),
+	"large": Vector2i(128, 96),
+	"massive": Vector2i(160, 120),
+}
+const MAX_RIVALS := 10
+const PLAYER_UNIT_LIMIT := 24
+const RIVAL_UNIT_LIMIT := 5
+
+
+func get_map_dimensions(size_id: String) -> Vector2i:
+	return MAP_SIZES.get(size_id, MAP_SIZES["large"])
 
 const RECOVERY_DURATION_SEC := 180.0
 const DESTROYED_STORAGE_MULT := 0.50

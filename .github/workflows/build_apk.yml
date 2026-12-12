@@ -72,13 +72,14 @@ jobs:
 
       - name: Import Project Assets (Headless)
         run: |
-          godot --headless --quit --import || true
+          godot --headless --path . --editor --quit
 
       - name: Export Android Debug APK
         run: |
           set -e
+          godot --headless --path . res://tests/regression_runner.tscn
           mkdir -p build/android
-          godot --headless --verbose --export-debug "Android" build/android/PokemonRTS-debug.apk
+          godot --headless --path . --verbose --export-debug "Android" build/android/PokemonRTS-debug.apk
           ls -lh build/android/
 
       - name: Upload APK Artifact

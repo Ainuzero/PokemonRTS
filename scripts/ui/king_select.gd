@@ -82,6 +82,53 @@ func _build_ui() -> void:
 	opt_vb.add_theme_constant_override("separation", 5)
 	opt_card.add_child(opt_vb)
 
+	var match_grid := GridContainer.new()
+	match_grid.columns = 2
+	match_grid.add_theme_constant_override("h_separation", 5)
+	match_grid.add_theme_constant_override("v_separation", 3)
+	opt_vb.add_child(match_grid)
+
+	var difficulty_label := Label.new()
+	difficulty_label.text = "Kesulitan AI"
+	difficulty_label.add_theme_font_size_override("font_size", 7)
+	match_grid.add_child(difficulty_label)
+
+	var difficulty_picker := OptionButton.new()
+	difficulty_picker.custom_minimum_size = Vector2(108, 24)
+	for option in [{"id": "easy", "text": "Mudah"}, {"id": "normal", "text": "Normal"}, {"id": "hard", "text": "Sulit"}]:
+		difficulty_picker.add_item(str(option["text"]))
+		difficulty_picker.set_item_metadata(difficulty_picker.item_count - 1, str(option["id"]))
+		if str(option["id"]) == GameState.difficulty:
+			difficulty_picker.select(difficulty_picker.item_count - 1)
+	difficulty_picker.item_selected.connect(func(index: int) -> void:
+		GameState.difficulty = str(difficulty_picker.get_item_metadata(index))
+		GameState.save_profile()
+	)
+	match_grid.add_child(difficulty_picker)
+
+	var map_label := Label.new()
+	map_label.text = "Ukuran Peta"
+	map_label.add_theme_font_size_override("font_size", 7)
+	match_grid.add_child(map_label)
+
+	var map_picker := OptionButton.new()
+	map_picker.custom_minimum_size = Vector2(128, 24)
+	var map_options: Array[Dictionary] = [
+		{"id": "small", "text": "Kecil 96x72"},
+		{"id": "large", "text": "Besar 128x96"},
+		{"id": "massive", "text": "Masif 160x120"},
+	]
+	for option: Dictionary in map_options:
+		map_picker.add_item(str(option["text"]))
+		map_picker.set_item_metadata(map_picker.item_count - 1, str(option["id"]))
+		if str(option["id"]) == GameState.map_size:
+			map_picker.select(map_picker.item_count - 1)
+	map_picker.item_selected.connect(func(index: int) -> void:
+		GameState.map_size = str(map_picker.get_item_metadata(index))
+		GameState.save_profile()
+	)
+	match_grid.add_child(map_picker)
+
 	var g_hb := HBoxContainer.new()
 	g_hb.add_theme_constant_override("separation", 6)
 	opt_vb.add_child(g_hb)
@@ -154,7 +201,7 @@ func _build_ui() -> void:
 	name_hb.add_child(_name_input)
 
 	var note := Label.new()
-	note.text = "Tip: Raja dapat duduk di singgasana Aula (+15% kerja) atau mendirikan Kemah Darurat."
+	note.text = "10 markas lawan acak, masing-masing dijaga King/Queen. Raja dapat duduk di Aula (+15% kerja) atau mendirikan Kemah Darurat."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 7)
 	note.add_theme_color_override("font_color", Color("#80ed99"))

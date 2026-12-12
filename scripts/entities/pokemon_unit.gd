@@ -30,6 +30,7 @@ var kills := 0
 # Order & AI state
 var manual_target_pos := Vector2.ZERO
 var has_manual_move := false
+var manual_order := false
 var manual_target_enemy: Node2D = null
 var assigned_res_type := "" # "", "wood", "stone", "food"
 var home_pos := Vector2.ZERO
@@ -39,10 +40,12 @@ var _path_idx := 0
 var _atk_cooldown := 0.0
 var _gather_cooldown := 0.0
 var _cloak_timer := 0.0
+var _target_path_timer := 0.0
+var _worker_target_id := -1
 var _last_dir := Vector2.DOWN
 
 var _anim_sprite: AnimatedSprite2D
-var _bt: BeehaveTree
+var _brain: Node
 var _world: Node = null
 
 
@@ -62,7 +65,7 @@ func setup(sp_id: String, u_team: int, world_ref: Node, spawn_home: Vector2) -> 
 	_anim_sprite.modulate = Color.WHITE if team == 0 else Color(1.0, 0.72, 0.72)
 	_anim_sprite.play("down")
 
-	if _bt == null:
+	if _brain == null:
 		_setup_behavior_tree()
 
 	queue_redraw()
@@ -92,6 +95,21 @@ func _physics_process(delta: float) -> void:
 		_atk_cooldown -= delta
 	if _gather_cooldown > 0.0:
 		_gather_cooldown -= delta
+	_target_path_timer -= delta
+
+	if is_instance_valid(manual_target_enemy) and float(manual_target_enemy.get("hp")) <= 0.0:
+		manual_target_enemy = null
+		if manual_order:
+			manual_order = false
+	if is_instance_valid(manual_target_enemy):
+		var target_distance: float = global_position.distance_to(manual_target_enemy.global_position)
+		if target_distance <= atk_range:
+			_path = PackedVector2Array()
+			_path_idx = 0
+			perform_attack(manual_target_enemy)
+		elif _target_path_timer <= 0.0:
+			_navigate_to(manual_target_enemy.global_position)
+			_target_path_timer = 0.55
 
 	# Stealth pulih kembali jika tidak menyerang selama 4 detik
 	if role == "stealth" and not cloaked:
@@ -118,25 +136,39 @@ func _physics_process(delta: float) -> void:
 	else:
 		if has_manual_move and global_position.distance_to(manual_target_pos) <= 10.0:
 			has_manual_move = false
+			manual_order = false
 		if _anim_sprite != null and _anim_sprite.is_playing():
 			_anim_sprite.pause()
 
 	# Sembunyikan unit musuh jika berada di luar jarak pandang Fog of War pemain
-	if team == 1 and _world != null and _world.fog != null:
+	if team != 0 and _world != null and _world.fog != null:
 		var vis: bool = bool(_world.fog.is_visible_world(global_position)) and not cloaked
 		visible = vis
 
 
 func order_move(world_pos: Vector2) -> void:
 	manual_target_enemy = null
+	manual_order = true
 	manual_target_pos = world_pos
 	has_manual_move = true
 	_navigate_to(world_pos)
 
 
 func order_attack(enemy_node: Node2D) -> void:
+	if not is_instance_valid(enemy_node):
+		return
+	manual_order = true
 	has_manual_move = false
 	manual_target_enemy = enemy_node
+	_target_path_timer = 0.0
+
+
+func set_auto_target(enemy_node: Node2D) -> void:
+	if manual_order:
+		return
+	if manual_target_enemy != enemy_node:
+		manual_target_enemy = enemy_node
+		_target_path_timer = 0.0
 
 
 func _navigate_to(world_pos: Vector2) -> void:
@@ -151,6 +183,8 @@ func stop_moving() -> void:
 	_path = PackedVector2Array()
 	_path_idx = 0
 	has_manual_move = false
+	manual_order = false
+	manual_target_enemy = null
 
 
 func is_moving() -> bool:
@@ -242,7 +276,7 @@ func perform_gather(res_node: Dictionary) -> void:
 func gain_exp(amount: int) -> void:
 	exp += amount
 	if exp >= 100 and species_data.get("evolves_to", "") != "":
-		var can_auto: bool = (team == 1)
+		var can_auto: bool = (team != 0)
 		if team == 0 and _world != null and bool(_world.has_building("gym", 0)):
 			can_auto = true
 		if can_auto:
@@ -328,8 +362,66 @@ func _update_walk_anim(dir: Vector2) -> void:
 
 
 func _setup_behavior_tree() -> void:
-	_bt = UnitBTFactory.create_tree_for_unit(self)
-	add_child(_bt)
+	_brain = UnitBTFactory.create_tree_for_unit(self)
+
+
+func get_ai_world() -> Node:
+	return _world
+
+
+func ai_worker_step() -> void:
+	if manual_order or _world == null or _world.pmap == null:
+		return
+	var resource: Dictionary = _world.pmap.find_nearest_resource(global_position, assigned_res_type)
+	if resource.is_empty():
+		_worker_target_id = -1
+		return
+	var resource_id: int = int(resource["id"])
+	if _worker_target_id != resource_id:
+		_worker_target_id = resource_id
+		_target_path_timer = 0.0
+	if global_position.distance_to(resource["pos"]) > 18.0:
+		if _target_path_timer <= 0.0:
+			_navigate_to(resource["pos"])
+			_target_path_timer = 0.65
+	else:
+		perform_gather(resource)
+
+
+func ai_healer_step() -> void:
+	if manual_order or _world == null:
+		return
+	var best_ally: Node2D = null
+	var best_distance := INF
+	for ally in _world.get_units_for_team(team):
+		if is_instance_valid(ally) and ally.hp > 0.0 and ally.hp < ally.max_hp * 0.80:
+			var distance := global_position.distance_to(ally.global_position)
+			if distance < best_distance:
+				best_distance = distance
+				best_ally = ally
+	if best_ally == null:
+		return
+	if best_distance <= atk_range:
+		perform_heal(best_ally)
+	elif _target_path_timer <= 0.0:
+		_navigate_to(best_ally.global_position)
+		_target_path_timer = 0.65
+
+
+func ai_scout_step() -> void:
+	if manual_order or _world == null:
+		return
+	var destination: Node2D = null
+	var best_distance := INF
+	for target: Node2D in _world.get_hostile_targets(team):
+		if target is RTSBuilding and (target as RTSBuilding).building_type == "base":
+			var distance := global_position.distance_to(target.global_position)
+			if distance < best_distance:
+				best_distance = distance
+				destination = target
+	if destination != null and global_position.distance_to(destination.global_position) > 24.0 and _target_path_timer <= 0.0:
+		_navigate_to(destination.global_position)
+		_target_path_timer = 1.0
 
 
 func _draw() -> void:

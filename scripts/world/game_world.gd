@@ -15,6 +15,7 @@ var camera: TouchCamera
 var enemy_cmd: EnemyCommander
 
 var king: KingUnit
+var enemy_kings: Array[KingUnit] = []
 var units: Array[PokemonUnit] = []
 var buildings: Array[RTSBuilding] = []
 
@@ -27,7 +28,7 @@ var match_time: float = 0.0
 var enemies_defeated: int = 0
 
 var _player_spawn: Vector2 = Vector2.ZERO
-var _enemy_spawn: Vector2 = Vector2.ZERO
+var _enemy_spawns: Array[Vector2] = []
 var _fog_timer: float = 0.0
 var _hud: CanvasLayer = null
 var _ui_container: Node2D
@@ -37,20 +38,17 @@ func _ready() -> void:
 	AudioManager.play_bgm("village")
 
 	pmap = ProceduralMap.new()
+	pmap.configure(GameState.map_size)
 	add_child(pmap)
 	var gen_info: Dictionary = pmap.generate()
 
-	var map_px_w: float = float(GameConfig.MAP_W * GameConfig.TILE_SIZE)
-	var map_px_h: float = float(GameConfig.MAP_H * GameConfig.TILE_SIZE)
-	var fallback_player := Vector2(float(GameConfig.TILE_SIZE * 8), map_px_h - float(GameConfig.TILE_SIZE * 8))
-	var fallback_enemy := Vector2(map_px_w - float(GameConfig.TILE_SIZE * 8), float(GameConfig.TILE_SIZE * 8))
+	var map_px_h: float = float(pmap.height * pmap.tile_size)
+	var fallback_player := Vector2(float(GameConfig.TILE_SIZE * 10), map_px_h * 0.5)
 
 	_player_spawn = gen_info.get("player_spawn", fallback_player)
-	_enemy_spawn = gen_info.get("enemy_spawn", fallback_enemy)
+	_enemy_spawns = gen_info.get("enemy_spawns", [])
 	if _player_spawn.length_squared() < 10.0:
 		_player_spawn = fallback_player
-	if _enemy_spawn.length_squared() < 10.0:
-		_enemy_spawn = fallback_enemy
 
 	nav = FlowAStarNav.new()
 	add_child(nav)
@@ -64,6 +62,7 @@ func _ready() -> void:
 	add_child(vfx)
 
 	fog = FogOfWar.new()
+	fog.configure(pmap.width, pmap.height, pmap.tile_size)
 	add_child(fog)
 
 	_ui_container = Node2D.new()
@@ -73,6 +72,7 @@ func _ready() -> void:
 	# 1. Pasang & pusatkan kamera ke titik spawn pemain lebih awal
 	camera = TouchCamera.new()
 	add_child(camera)
+	camera.configure_bounds(pmap.width, pmap.height, pmap.tile_size)
 	camera.make_current()
 	camera.focus_on(_player_spawn)
 	camera.world_tapped.connect(_on_world_tapped)
@@ -83,14 +83,14 @@ func _ready() -> void:
 	_hud.setup(self)
 
 	# 3. Buka area pandang awal di sekitar spawn pemain sebelum entitas selesai dipasang
-	fog.update_vision([{"pos": _player_spawn, "radius": 8}])
+	fog.update_vision([{"pos": _player_spawn, "radius": 12}])
 
 	# 4. Pasang bangunan, Raja/Ratu, dan pasukan awal
 	_setup_starting_entities()
 
 	enemy_cmd = EnemyCommander.new()
 	add_child(enemy_cmd)
-	enemy_cmd.setup(self)
+	enemy_cmd.setup(self, _enemy_spawns)
 
 	_update_fog_now()
 	hud_dirty.emit()
@@ -128,13 +128,6 @@ func _setup_starting_entities() -> void:
 	spawn_pokemon_unit(worker_id, 0, _player_spawn + Vector2(34, 34))
 	select_unit_only(king)
 
-	# Markas AI Musuh
-	spawn_building("base", 1, _enemy_spawn, 2)
-	spawn_building("gym", 1, _enemy_spawn + Vector2(-48, 28), 2)
-	spawn_building("aula", 1, _enemy_spawn + Vector2(46, -20), 1)
-	spawn_pokemon_unit("growlithe", 1, _enemy_spawn + Vector2(-24, 36))
-	spawn_pokemon_unit("squirtle", 1, _enemy_spawn + Vector2(24, 36))
-
 	economy.recalculate_caps(buildings)
 
 
@@ -158,7 +151,11 @@ func spawn_pokemon_unit(sp_id: String, u_team: int, world_pos: Vector2) -> Pokem
 	var u := PokemonUnit.new()
 	add_child(u)
 	u.global_position = world_pos
-	var home: Vector2 = _player_spawn if u_team == 0 else _enemy_spawn
+	var home: Vector2 = _player_spawn
+	for i in range(_enemy_spawns.size()):
+		if i + 1 == u_team:
+			home = _enemy_spawns[i]
+			break
 	u.setup(sp_id, u_team, self, home)
 	u.unit_died.connect(_on_unit_died)
 	units.append(u)
@@ -168,6 +165,9 @@ func spawn_pokemon_unit(sp_id: String, u_team: int, world_pos: Vector2) -> Pokem
 func try_summon_from_deck(sp_id: String) -> bool:
 	var sp: Dictionary = PokemonDB.get_species(sp_id)
 	if sp.is_empty():
+		return false
+	if get_units_for_team(0).size() >= GameConfig.PLAYER_UNIT_LIMIT:
+		show_floating_text("Batas pasukan tercapai!", king.global_position + Vector2(0, -24), Color("#ffadad"))
 		return false
 	var role: String = str(sp.get("role", "fighter"))
 	var spawn_b: RTSBuilding = null
@@ -240,7 +240,7 @@ func try_king_sit_throne() -> void:
 func try_king_retreat() -> void:
 	if not is_instance_valid(king) or king.hp <= 0.0:
 		return
-	var safe := Vector2(48.0, float(GameConfig.MAP_H * GameConfig.TILE_SIZE - 48))
+	var safe := Vector2(48.0, float(pmap.height * pmap.tile_size - 48))
 	var b: RTSBuilding = get_team_base(0)
 	if b != null:
 		safe = b.global_position + Vector2(-28.0, 28.0)
@@ -322,15 +322,21 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 
 	var tapped_enemy: Node2D = null
 	for u in units:
-		if is_instance_valid(u) and u.hp > 0.0 and u.team == 1 and u.visible:
+		if is_instance_valid(u) and u.hp > 0.0 and u.team != 0 and u.visible:
 			if u.global_position.distance_to(world_pos) <= 18.0:
 				tapped_enemy = u
 				break
 	if tapped_enemy == null:
 		for b in buildings:
-			if is_instance_valid(b) and b.hp > 0.0 and b.team == 1 and bool(fog.is_explored_world(b.global_position)):
+			if is_instance_valid(b) and b.hp > 0.0 and b.team != 0 and bool(fog.is_explored_world(b.global_position)):
 				if b.global_position.distance_to(world_pos) <= 26.0:
 					tapped_enemy = b
+					break
+	if tapped_enemy == null:
+		for rival_king in enemy_kings:
+			if is_instance_valid(rival_king) and rival_king.hp > 0.0 and rival_king.visible:
+				if rival_king.global_position.distance_to(world_pos) <= 18.0:
+					tapped_enemy = rival_king
 					break
 
 	if tapped_enemy != null and not selected_units.is_empty():
@@ -340,7 +346,7 @@ func _on_world_tapped(world_pos: Vector2) -> void:
 				pu.order_attack(tapped_enemy)
 			elif is_instance_valid(su) and su is KingUnit:
 				var ku := su as KingUnit
-				ku.move_to(tapped_enemy.global_position)
+				ku.order_attack(tapped_enemy)
 		_spawn_tap_marker(tapped_enemy.global_position, Color("#ef476f"))
 		AudioManager.play_sfx("command")
 		return
@@ -401,7 +407,7 @@ func _update_fog_now() -> void:
 	fog.update_vision(revealers)
 
 	for b in buildings:
-		if is_instance_valid(b) and b.team == 1:
+		if is_instance_valid(b) and b.team != 0:
 			b.visible = bool(fog.is_explored_world(b.global_position))
 
 
@@ -410,6 +416,22 @@ func get_units_for_team(u_team: int) -> Array:
 	for u in units:
 		if is_instance_valid(u) and u.hp > 0.0 and u.team == u_team:
 			out.append(u)
+	return out
+
+
+func get_hostile_targets(team_id: int) -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	for u in units:
+		if is_instance_valid(u) and u.hp > 0.0 and u.team != team_id:
+			out.append(u)
+	for b in buildings:
+		if is_instance_valid(b) and b.hp > 0.0 and b.team != team_id:
+			out.append(b)
+	if is_instance_valid(king) and king.hp > 0.0 and king.team != team_id:
+		out.append(king)
+	for rival_king in enemy_kings:
+		if is_instance_valid(rival_king) and rival_king.hp > 0.0 and rival_king.team != team_id:
+			out.append(rival_king)
 	return out
 
 
@@ -505,10 +527,15 @@ func _on_king_died() -> void:
 	_finish_match(false, "Raja/Ratu gugur di medan perang!")
 
 
+func _on_enemy_king_died(rival_king: KingUnit) -> void:
+	if is_instance_valid(rival_king) and enemy_cmd != null:
+		enemy_cmd.eliminate_rival(rival_king.team)
+
+
 func _on_unit_died(u: PokemonUnit) -> void:
 	if u in selected_units:
 		selected_units.erase(u)
-	if u.team == 1:
+	if u.team != 0:
 		enemies_defeated += 1
 	units.erase(u)
 	u.queue_free()
@@ -540,8 +567,10 @@ func _on_building_destroyed(b: RTSBuilding) -> void:
 			if is_instance_valid(king):
 				show_floating_text("Desa Hancur! -50% Simpan / -30% Kerja (180d)", king.global_position + Vector2(0, -34), Color("#ef476f"))
 	else:
-		if get_buildings_for_team(1).is_empty():
-			_finish_match(true, "Seluruh markas musuh berhasil dihancurkan!")
+		if b.building_type == "base" and enemy_cmd != null:
+			enemy_cmd.eliminate_rival(b.team)
+		if enemy_cmd == null or enemy_cmd.get_remaining_rival_count() == 0:
+			_finish_match(true, "Seluruh 10 rival berhasil dikalahkan!")
 	hud_dirty.emit()
 
 
@@ -551,7 +580,8 @@ func _finish_match(won: bool, reason: String) -> void:
 	GameState.last_match_stats = {
 		"won": won,
 		"duration_sec": match_time,
-		"waves_survived": enemy_cmd.wave_count if enemy_cmd != null else 0,
+		"enemy_units_spawned": enemy_cmd.wave_count if enemy_cmd != null else 0,
+		"rivals_remaining": enemy_cmd.get_remaining_rival_count() if enemy_cmd != null else 0,
 		"enemies_defeated": enemies_defeated,
 		"reason": reason,
 	}
