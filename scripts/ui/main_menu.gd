@@ -15,6 +15,7 @@ func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.color = Color("#121a24")
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
 	# Dekorasi strip tanah hijau GBA di bawah
@@ -22,6 +23,7 @@ func _build_ui() -> void:
 	grass.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	grass.offset_top = -36
 	grass.color = Color("#2d6a4f")
+	grass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(grass)
 
 	var main_vb := VBoxContainer.new()
@@ -53,7 +55,8 @@ func _build_ui() -> void:
 	_preview_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_preview_box.add_theme_constant_override("separation", 10)
 	main_vb.add_child(_preview_box)
-	for sp_id in ["bulbasaur", "charmander", "squirtle", "pikachu", "dragonite"]:
+	var starters: Array[String] = ["bulbasaur", "charmander", "squirtle", "pikachu", "dragonite"]
+	for sp_id: String in starters:
 		var tr := TextureRect.new()
 		tr.texture = PokemonDB.get_portrait(sp_id)
 		tr.custom_minimum_size = Vector2(28, 28)
@@ -74,7 +77,7 @@ func _build_ui() -> void:
 	btn_play.text = "Mulai Main (Pilih Raja/Ratu)"
 	btn_play.custom_minimum_size = Vector2(150, 26)
 	UIThemeHelper.style_button(btn_play, Color("#2a9d8f"), Color("#ffd166"), 8)
-	btn_play.pressed.connect(func():
+	btn_play.pressed.connect(func() -> void:
 		AudioManager.play_sfx("tap")
 		get_tree().change_scene_to_file("res://scenes/KingSelectScreen.tscn")
 	)
@@ -84,7 +87,7 @@ func _build_ui() -> void:
 	btn_deck.text = "Susun Deck 10 Kartu (50 Dex)"
 	btn_deck.custom_minimum_size = Vector2(150, 26)
 	UIThemeHelper.style_button(btn_deck, Color("#264653"), Color("#4cc9f0"), 8)
-	btn_deck.pressed.connect(func():
+	btn_deck.pressed.connect(func() -> void:
 		AudioManager.play_sfx("tap")
 		get_tree().change_scene_to_file("res://scenes/DeckBuilderScreen.tscn")
 	)
@@ -101,15 +104,17 @@ func _build_ui() -> void:
 	btn_cred.text = "Kredit, Lisensi & Disclaimer"
 	btn_cred.custom_minimum_size = Vector2(150, 24)
 	UIThemeHelper.style_button(btn_cred, Color("#1d3557"), Color("#a8dadc"), 8)
-	btn_cred.pressed.connect(func():
+	btn_cred.pressed.connect(func() -> void:
 		AudioManager.play_sfx("tap")
 		get_tree().change_scene_to_file("res://scenes/CreditsScreen.tscn")
 	)
 	grid.add_child(btn_cred)
 
+	var sp_worker: Dictionary = PokemonDB.get_species(GameState.deck_worker_id)
+	var worker_name: String = str(sp_worker.get("name", GameState.deck_worker_id))
 	var deck_info := Label.new()
 	deck_info.text = "Deck Aktif: Worker [%s] + %d Pasukan | Raja: %s (%s)" % [
-		PokemonDB.get_species(GameState.deck_worker_id).get("name", GameState.deck_worker_id),
+		worker_name,
 		GameState.deck_combat_ids.size(),
 		GameState.ruler_name,
 		"King" if GameState.ruler_gender == "king" else "Queen"
@@ -134,5 +139,5 @@ func _cycle_difficulty() -> void:
 
 
 func _refresh_diff_label() -> void:
-	var label_map := {"easy": "Mudah", "normal": "Normal", "hard": "Sulit"}
-	_diff_btn.text = "Kesulitan AI: %s" % label_map.get(GameState.difficulty, "Normal")
+	var label_map: Dictionary = {"easy": "Mudah", "normal": "Normal", "hard": "Sulit"}
+	_diff_btn.text = "Kesulitan AI: %s" % str(label_map.get(GameState.difficulty, "Normal"))
